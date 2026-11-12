@@ -1,0 +1,3 @@
+[submodule "vendor/Hunyuan3D-2GP"]
+	path = vendor/Hunyuan3D-2GP
+	url = https://github.com/deepbeepmeep/Hunyuan3D-2GP

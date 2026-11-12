@@ -1,0 +1,37 @@
+# Caster.Ink: what stays on this computer and never goes to GitHub.
+# tests/test_no_local_paths.py skips the same folders; keep the two in step.
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# Model weights (about 37 GB; downloaded on first run, see README)
+models/
+
+# Your casts: the library folder next to the app (Settings can point Caster.Ink at another one)
+library/
+
+# Logs and ComfyUI's private working folder
+logs/
+runtime/
+
+# Test outputs from the spike scripts (the scripts themselves are published)
+spike/results/
+
+# Demo recordings for the website: only final tapes get committed (re-recorded and compressed, website plan W2).
+# Until then they stay on this computer. site/scripts/build-demo.mjs still reads them from here.
+recordings/
+
+# Claude Code's local settings for this folder
+.claude/
+
+# Old logo kept for rollback
+branding/logo/rollback-2026-11-10/
+
+# Half-written files from atomic saves
+*.tmp
+
+# site/ has its own .gitignore (node_modules, dist, .astro, public/demo)

@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Caster.Ink</title>
+  <link rel="stylesheet" href="/ui/style.css">
+  <script type="module" src="/ui/vendor/model-viewer.min.js"></script>
+</head>
+<body>
+  <!-- data-drag marks the empty areas that move the window (desktop window only; see app.js "window chrome") -->
+  <header class="topbar" data-drag>
+    <div class="brand" data-drag><img class="brand-logo" src="/ui/caster-ink-logo.png" alt="" data-drag draggable="false">Caster.Ink</div>
+    <nav class="tabs" role="tablist" data-drag>
+      <button class="tab active" data-tab="create" role="tab">Create</button>
+      <button class="tab" data-tab="library" role="tab">Library</button>
+      <button class="tab" data-tab="queue" role="tab">Queue <span id="queue-count" class="count hidden"></span></button>
+    </nav>
+    <div class="topbar-right" data-drag>
+      <span id="fake-badge" class="tag tag-warn hidden" title="Started with --fake: no GPU, no real models">Fake engines</span>
+      <div id="status-pill" class="pill"><span class="dot"></span><span class="pill-text">Connecting…</span></div>
+      <button id="settings-btn" class="icon-btn" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-width="3.2" stroke-dasharray="3.534 3.534" />
+          <circle cx="12" cy="12" r="6.6" stroke-width="2.4" /></svg></button>
+    </div>
+    <div id="win-controls" class="win-controls hidden">
+      <button class="win-btn" data-win="minimize" title="Minimize" aria-label="Minimize">
+        <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10" /></svg></button>
+      <button class="win-btn" data-win="maximize" title="Maximize" aria-label="Maximize">
+        <svg class="icon-max" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" /></svg>
+        <svg class="icon-restore" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y="2.5" width="7" height="7" /><path d="M2.5 2.5V.5h7v7h-2" /></svg></button>
+      <button class="win-btn win-close" data-win="close" title="Close" aria-label="Close">
+        <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5l9 9M9.5.5l-9 9" /></svg></button>
+    </div>
+  </header>
+  <div class="rz-edges hidden" aria-hidden="true">
+    <div class="rz" data-edge="n"></div><div class="rz" data-edge="s"></div><div class="rz" data-edge="e"></div><div class="rz" data-edge="w"></div>
+    <div class="rz" data-edge="nw"></div><div class="rz" data-edge="ne"></div><div class="rz" data-edge="sw"></div><div class="rz" data-edge="se"></div>
+  </div>
+
+  <div id="gpu-banner" class="banner hidden" role="alert">
+    <div class="banner-text">
+      <strong>Something else is using the GPU.</strong>
+      <span id="gpu-reason"></span>
+      Caster.Ink is waiting and has not started this job.
+    </div>
+    <div class="banner-actions">
+      <button id="gpu-continue" class="btn btn-primary">Continue anyway</button>
+      <button id="gpu-cancel" class="btn">Cancel this job</button>
+    </div>
+  </div>
+
+  <main>
+    <!-- ============================== CREATE ============================== -->
+    <section id="screen-create" class="screen active">
+      <aside class="panel compose">
+        <h2 class="panel-title">Describe it</h2>
+        <div class="prompt-wrap">
+          <div id="prompt-marks" class="prompt-marks" aria-hidden="true"></div>
+          <textarea id="prompt" rows="4" placeholder="a weathered oak barrel bound with blackened iron hoops"></textarea>
+        </div>
+        <div id="token-count" class="token-count" title="Counts your words plus the style and framing text. Up to 225 tokens are used, in chunks of 75; anything past that is cut off."></div>
+        <label class="check weighting-line"><input id="opt-weighting" type="checkbox">
+          <span><strong>Weighting</strong>: read weights like <code>(text:1.3)</code> and <code>word+</code> in the prompt.</span></label>
+        <div class="field-label">Style</div>
+        <div id="style-chips" class="chips"></div>
+        <div class="field-label">Clean-up</div>
+        <label class="check"><input id="opt-review-cutout" type="checkbox">
+          <span><strong>Review cutout</strong>: stop before the shape so you can brush the cutout.</span></label>
+        <label class="check"><input id="opt-review-shells" type="checkbox">
+          <span><strong>Review shells</strong>: stop before texturing to keep or remove loose pieces.</span></label>
+        <label class="check"><input id="opt-strands" type="checkbox" checked>
+          <span><strong>Remove thin strands</strong> that stick out of the outline.</span></label>
+        <div class="field-label">Better backs</div>
+        <label class="check"><input id="opt-extra-views" type="checkbox" data-sub="opt-sub">
+          <span><strong>Extra views</strong>: even out the lighting and make back and side views. About 28 min per object, and it uses a lot of memory.</span></label>
+        <div id="opt-sub" class="sub-options hidden">
+          <label class="check"><input id="opt-review-views" type="checkbox" checked><span><strong>Review views</strong>: stop so you can check them or add your own.</span></label>
+          <label class="check"><input id="opt-relight" type="checkbox" checked><span><strong>Even out the lighting</strong> on the front first.</span></label>
+          <label class="check"><input id="opt-two-views" type="checkbox"><span><strong>Back and one side only</strong> (about 22 min).</span></label>
+          <label class="check"><input id="opt-solid" type="checkbox"><span><strong>Solid windows</strong>: for things with glass, like vehicles. Stops see-through openings. About 5.4 min per side.</span></label>
+        </div>
+        <button id="draw-btn" class="btn btn-primary btn-block">Draw 4 concepts</button>
+        <div class="hint">Ctrl + Enter also draws. Each concept takes about 9 s.</div>
+
+        <div class="or"><span>or</span></div>
+
+        <label id="dropzone" class="dropzone" for="file-input">
+          <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <span class="dropzone-icon" aria-hidden="true">⇪</span>
+          <span><strong>Drop an image</strong> or click to browse</span>
+          <span class="hint">Photo, sketch or concept art. It goes straight to casting.</span>
+        </label>
+      </aside>
+
+      <section class="stage panel" id="stage">
+        <div id="stage-empty" class="empty">
+          <div class="empty-mark" aria-hidden="true"></div>
+          <h3>Nothing on the anvil</h3>
+          <p>Describe an object and draw concepts, or drop in an image.<br>
+             Your casts are saved in the Library.</p>
+        </div>
+
+        <div id="stage-run" class="hidden">
+          <div class="run-head">
+            <div>
+              <div id="run-title" class="run-title"></div>
+              <div id="run-meta" class="run-meta"></div>
+            </div>
+            <span id="run-state" class="tag"></span>
+          </div>
+
+          <div id="run-note" class="note hidden"></div>
+          <div id="run-error" class="error hidden"></div>
+
+          <div id="progress" class="progress hidden">
+            <div class="progress-top">
+              <div id="progress-label" class="progress-label"></div>
+              <div id="progress-time" class="progress-time"></div>
+            </div>
+            <div class="bar"><div id="progress-bar" class="bar-fill"></div></div>
+            <ol id="progress-stages" class="stages"></ol>
+            <div class="progress-actions"><button id="cancel-job" class="btn btn-quiet">Cancel</button></div>
+          </div>
+
+          <div id="concepts-wrap" class="hidden">
+            <div class="section-head">
+              <h3>Pick a concept</h3>
+              <span class="hint">✓ = whole object in frame. ⚠ = likely cut off; it may still work.</span>
+            </div>
+            <div id="concepts" class="concepts"></div>
+            <div class="row-actions">
+              <button id="cast-btn" class="btn btn-primary" disabled>Cast selected</button>
+              <button id="redraw-btn" class="btn">Draw 4 more</button>
+            </div>
+          </div>
+
+          <div id="cutout-wrap" class="hidden">
+            <div class="section-head">
+              <h3>Review the cutout</h3>
+              <span class="hint">Nothing has used the GPU yet. The shape is built from exactly what you see here.</span>
+            </div>
+            <div id="cutout-busy" class="hint">Making the cutout…</div>
+            <div id="cutout-work" class="review hidden">
+              <div id="cut-stage" class="cut-stage checker">
+                <canvas id="cut-canvas"></canvas>
+                <div id="cut-ring" class="cut-ring hidden"></div>
+              </div>
+              <div class="review-side">
+                <div class="seg-row" role="group" aria-label="Brush">
+                  <button class="btn cut-mode active" data-mode="erase">Erase</button>
+                  <button class="btn cut-mode" data-mode="restore">Restore</button>
+                </div>
+                <div class="seg-row" role="group" aria-label="Zoom">
+                  <button id="cut-zoom-out" class="btn" aria-label="Zoom out">−</button>
+                  <button id="cut-zoom-fit" class="btn" title="Fit the whole image"><span id="cut-zoom-label">100%</span></button>
+                  <button id="cut-zoom-in" class="btn" aria-label="Zoom in">+</button>
+                </div>
+                <div class="hint">Scroll to zoom. Hold Space and drag, or drag with the right mouse button, to move around.</div>
+                <label class="field-label" for="cut-size">Brush size</label>
+                <input id="cut-size" type="range" min="4" max="160" value="36">
+                <label class="check"><input id="cut-magenta" type="checkbox"><span>Magenta background (shows pale fringes)</span></label>
+                <div class="seg-row">
+                  <button id="cut-undo" class="btn" disabled>Undo</button>
+                  <button id="cut-reset" class="btn" disabled>Reset</button>
+                </div>
+                <div class="hint">Erase removes parts. Restore paints the original image back.</div>
+                <button id="cut-go" class="btn btn-primary btn-block">Continue to shape</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="views-wrap" class="hidden">
+            <div class="section-head">
+              <h3>Extra views</h3>
+              <span class="hint">Add your own image to any slot, or let Qwen make it. Each one Qwen makes takes about 5.6 minutes.</span>
+            </div>
+            <div id="views-grid" class="views-grid"></div>
+            <input id="view-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+            <div class="row-actions">
+              <button id="views-make" class="btn">Make the views</button>
+              <button id="views-go" class="btn btn-primary">Continue to shape</button>
+            </div>
+          </div>
+
+          <div id="shells-wrap" class="hidden">
+            <div class="section-head">
+              <h3>Review the pieces</h3>
+              <span class="hint">Grey stays, red is removed. Click a piece, or use the list.</span>
+            </div>
+            <div class="review">
+              <div class="viewer-box">
+                <model-viewer id="shell-viewer" camera-controls shadow-intensity="0.6" environment-image="neutral"
+                              tone-mapping="neutral" interaction-prompt="none"></model-viewer>
+              </div>
+              <div class="review-side">
+                <label class="field-label" for="sh-threshold">Remove pieces under (% of faces)</label>
+                <input id="sh-threshold" type="number" min="0" max="100" step="0.1">
+                <div id="sh-summary" class="hint"></div>
+                <div id="sh-list" class="sh-list"></div>
+                <button id="sh-go" class="btn btn-primary btn-block">Texture it</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="result-wrap" class="hidden">
+            <div class="viewer-box">
+              <model-viewer id="viewer" camera-controls auto-rotate shadow-intensity="1" exposure="1"
+                            environment-image="neutral" tone-mapping="neutral" interaction-prompt="none"></model-viewer>
+              <div class="viewer-toggle" role="group" aria-label="Model view">
+                <button class="seg active" data-view="model">Textured</button>
+                <button class="seg" data-view="shape">Shape only</button>
+              </div>
+            </div>
+            <div id="result-facts" class="facts"></div>
+            <div class="row-actions">
+              <button id="open-folder" class="btn">Open folder</button>
+              <button id="recast-btn" class="btn">Re-cast (new seed)</button>
+              <button id="new-btn" class="btn btn-quiet">New cast</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ============================== LIBRARY ============================= -->
+    <section id="screen-library" class="screen">
+      <div class="toolbar">
+        <input id="lib-search" type="search" placeholder="Search prompts…">
+        <span id="lib-count" class="hint"></span>
+      </div>
+      <div id="lib-grid" class="grid"></div>
+      <div id="lib-empty" class="empty hidden">
+        <h3>The library is empty</h3>
+        <p>Everything you cast lands here, with its prompt, seed and settings.</p>
+      </div>
+    </section>
+
+    <!-- ============================== QUEUE =============================== -->
+    <section id="screen-queue" class="screen">
+      <div class="queue-layout">
+        <aside class="panel compose">
+          <h2 class="panel-title">Add a batch</h2>
+          <textarea id="batch-prompts" rows="8" placeholder="One prompt per line&#10;a sci-fi supply crate&#10;a dwarven war hammer&#10;a mossy stone well"></textarea>
+          <div id="batch-counts" class="batch-counts"></div>
+          <div class="field-label">Style for the whole batch</div>
+          <select id="batch-style"></select>
+          <label class="check weighting-line"><input id="batch-weighting" type="checkbox">
+            <span><strong>Weighting</strong>: read weights like <code>(text:1.3)</code> and <code>word+</code> in the prompts.</span></label>
+          <label class="check"><input id="batch-auto" type="checkbox">
+            <span><strong>Auto-pick</strong>: cast the first concept that passes the crop check, without asking.
+            Leave it off to pick each one yourself.</span></label>
+          <label class="check"><input id="batch-review-cutout" type="checkbox"><span><strong>Review cutout</strong> (not with auto-pick)</span></label>
+          <label class="check"><input id="batch-review-shells" type="checkbox"><span><strong>Review shells</strong> (not with auto-pick)</span></label>
+          <label class="check"><input id="batch-strands" type="checkbox" checked><span><strong>Remove thin strands</strong></span></label>
+          <label class="check"><input id="batch-extra-views" type="checkbox" data-sub="batch-sub"><span><strong>Extra views</strong> (about 28 min per object)</span></label>
+          <div id="batch-sub" class="sub-options hidden">
+            <label class="check"><input id="batch-review-views" type="checkbox" checked><span><strong>Review views</strong> (not with auto-pick)</span></label>
+            <label class="check"><input id="batch-relight" type="checkbox" checked><span><strong>Even out the lighting</strong> on the front first.</span></label>
+            <label class="check"><input id="batch-two-views" type="checkbox"><span><strong>Back and one side only</strong> (about 22 min).</span></label>
+            <label class="check"><input id="batch-solid" type="checkbox"><span><strong>Solid windows</strong> (about 5.4 min per side).</span></label>
+          </div>
+          <button id="batch-add" class="btn btn-primary btn-block">Add to queue</button>
+          <div id="batch-hint" class="hint"></div>
+        </aside>
+
+        <section class="queue-main">
+          <div class="toolbar">
+            <button id="pause-btn" class="btn">Pause queue</button>
+            <span id="queue-summary" class="hint"></span>
+          </div>
+          <h3 class="list-title">Now</h3>
+          <div id="q-now" class="list"></div>
+          <h3 class="list-title">Waiting for you</h3>
+          <div id="q-pick" class="list"></div>
+          <h3 class="list-title">Up next</h3>
+          <div id="q-next" class="list"></div>
+          <h3 class="list-title">Finished</h3>
+          <div id="q-done" class="list"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ============================== SETTINGS ============================ -->
+    <!-- Machine settings, saved in %APPDATA%\Caster.Ink\settings.json (caster/machine.py, caster/settings_page.py) -->
+    <section id="screen-settings" class="screen">
+      <div class="settings">
+        <div class="settings-head">
+          <h2>Settings</h2>
+          <span class="hint">Saved on this computer in <code id="set-file"></code>
+            <button class="btn btn-sm btn-quiet" data-open="settings">Open folder</button></span>
+        </div>
+
+        <section class="panel set-section">
+          <h3 class="panel-title">Library folder</h3>
+          <p class="hint">Where your casts are kept. Changing it doesn't move or copy anything: Caster.Ink starts using
+            the other folder, and an empty or new folder is fine. It applies at once, but only while nothing is queued or running.</p>
+          <div class="set-row" data-key="library_dir">
+            <span class="set-tag"></span>
+            <input class="set-path" type="text" spellcheck="false" autocomplete="off">
+            <button class="btn set-save btn-primary hidden">Save</button>
+            <button class="btn set-browse">Change…</button>
+            <button class="btn btn-quiet set-default">Use default</button>
+          </div>
+          <div id="set-library-status" class="set-status"></div>
+          <div class="row-actions"><button class="btn btn-sm" data-open="library">Open in Explorer</button></div>
+        </section>
+
+        <section class="panel set-section">
+          <h3 class="panel-title">Models folder</h3>
+          <p class="hint">The downloaded model weights (about 37 GB). A change takes effect the next time you start Caster.Ink.</p>
+          <div class="set-row" data-key="models_dir">
+            <span class="set-tag"></span>
+            <input class="set-path" type="text" spellcheck="false" autocomplete="off">
+            <button class="btn set-save btn-primary hidden">Save</button>
+            <button class="btn set-browse">Change…</button>
+            <button class="btn btn-quiet set-default">Use default</button>
+          </div>
+          <div id="set-models-status" class="set-status"></div>
+        </section>
+
+        <section class="panel set-section">
+          <h3 class="panel-title">ComfyUI <span class="tag">Optional</span></h3>
+          <p class="hint">Only Extra views and Solid windows use it. "Default" means Caster.Ink looks for a single
+            Comfy Desktop install. Changes apply to the next Extra views or Solid windows job.</p>
+          <div class="field-label">ComfyUI folder (the one with main.py)</div>
+          <div class="set-row" data-key="comfy_dir">
+            <span class="set-tag"></span>
+            <input class="set-path" type="text" spellcheck="false" autocomplete="off">
+            <button class="btn set-save btn-primary hidden">Save</button>
+            <button class="btn set-browse">Change…</button>
+            <button class="btn btn-quiet set-default">Use default</button>
+          </div>
+          <div class="field-label">ComfyUI's Python</div>
+          <div class="set-row" data-key="comfy_python">
+            <span class="set-tag"></span>
+            <input class="set-path" type="text" spellcheck="false" autocomplete="off">
+            <button class="btn set-save btn-primary hidden">Save</button>
+            <button class="btn set-browse">Change…</button>
+            <button class="btn btn-quiet set-default">Use default</button>
+          </div>
+          <div class="field-label">ComfyUI's models folder</div>
+          <div class="set-row" data-key="comfy_models_dir">
+            <span class="set-tag"></span>
+            <input class="set-path" type="text" spellcheck="false" autocomplete="off">
+            <button class="btn set-save btn-primary hidden">Save</button>
+            <button class="btn set-browse">Change…</button>
+            <button class="btn btn-quiet set-default">Use default</button>
+          </div>
+          <div class="field-label">Extra model-paths file (Comfy Desktop makes one)</div>
+          <div class="set-row" data-key="comfy_model_paths_file">
+            <span class="set-tag"></span>
+            <input class="set-path" type="text" spellcheck="false" autocomplete="off">
+            <button class="btn set-save btn-primary hidden">Save</button>
+            <button class="btn set-browse">Change…</button>
+            <button class="btn btn-quiet set-default">Use default</button>
+            <button class="btn btn-quiet set-off">Don't use</button>
+          </div>
+          <div id="set-comfy-status" class="set-status"></div>
+        </section>
+
+        <section class="panel set-section">
+          <h3 class="panel-title">Log and version</h3>
+          <div class="row-actions"><button class="btn btn-sm" data-open="log">Open the log file</button>
+            <span id="set-log" class="hint"></span></div>
+          <div id="set-version" class="hint"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <!-- Library detail -->
+  <div id="detail" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="sheet">
+      <button class="close" id="detail-close" aria-label="Close">×</button>
+      <div class="detail-body">
+        <div class="detail-visual" id="detail-visual"></div>
+        <div class="detail-info">
+          <h2 id="detail-title"></h2>
+          <div id="detail-meta" class="run-meta"></div>
+          <div id="detail-facts" class="facts"></div>
+          <div id="detail-takes" class="strip"></div>
+          <div id="x-panel" class="export hidden">
+            <div class="field-label">Export for 3D printing</div>
+            <div class="export-row">
+              <label class="export-field">Height
+                <input id="x-height" type="number" min="1" max="2000" step="1"> mm</label>
+              <select id="x-format" aria-label="Export format">
+                <option value="stl">STL</option>
+                <option value="obj">OBJ (textured, zipped)</option>
+              </select>
+              <button id="x-check" class="btn">Check printability</button>
+            </div>
+            <div id="x-results" class="pc hidden"></div>
+            <div id="x-actions" class="row-actions hidden">
+              <button id="x-go" class="btn btn-primary">Export</button>
+            </div>
+          </div>
+          <div id="s-panel" class="export hidden">
+            <div class="field-label">Edit the shape in Blender</div>
+            <div class="export-row">
+              <button id="s-glb" class="btn">Export shape (GLB)</button>
+              <button id="s-obj" class="btn">Export shape (OBJ)</button>
+              <button id="s-import" class="btn">Import edited shape…</button>
+              <input id="s-file" type="file" accept=".glb,.obj,.stl" hidden>
+            </div>
+            <div class="hint">Keep the model facing the same way; size and position don't matter. Importing makes a new Library entry and paints it (about 3 minutes). Your original stays.</div>
+          </div>
+          <div class="row-actions wrap">
+            <button id="d-open-create" class="btn btn-primary">Open in Create</button>
+            <button id="d-recast-same" class="btn">Re-cast, same seed</button>
+            <button id="d-recast-new" class="btn">Re-cast, new seed</button>
+            <button id="d-folder" class="btn">Open folder</button>
+            <button id="d-delete" class="btn btn-danger">Delete…</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm -->
+  <div id="confirm" class="overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirm-text">
+    <div class="sheet sheet-small">
+      <p id="confirm-text"></p>
+      <div class="row-actions end">
+        <button id="confirm-no" class="btn">Keep it</button>
+        <button id="confirm-yes" class="btn btn-danger">Move to Recycle Bin</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <!-- The quick reference shown when hovering a Weighting line. Written once; app.js copies it into each line. -->
+  <template id="weighting-help">
+    <div class="info-title">Weighting, when the switch is on</div>
+    <dl class="info-list">
+      <dt><code>(text:1.3)</code></dt><dd>set a weight</dd>
+      <dt><code>word+</code> <code>word-</code></dt><dd>×1.1 / ×0.9 per sign</dd>
+      <dt><code>(phrase)++</code></dt><dd>weight a group</dd>
+    </dl>
+    <ul class="info-notes">
+      <li>Nested or combined weights multiply. Final weights are kept to 0–2.</li>
+      <li><code>+</code> and <code>-</code> only count before a space, comma, full stop or the end.</li>
+      <li>Other parentheses are plain text.</li>
+      <li>Switch off: everything is plain text.</li>
+    </ul>
+  </template>
+  <script src="/ui/app.js"></script>
+</body>
+</html>

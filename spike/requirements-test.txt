@@ -1,0 +1,25 @@
+# Step 1 test dependencies. Based on vendor/Hunyuan3D-2GP/requirements.txt (commit 2025-03-29),
+# minus the web UI (gradio, fastapi, uvicorn, gradio_litmodel3d) and diso (only used by the optional
+# flashvdm path), plus scikit-image (imported by surface_extractors.py but not listed upstream).
+# diffusers/accelerate pinned to early-2025 releases to match the repo's age (guess: newer ones may
+# change APIs the repo relies on).
+ninja
+pybind11
+setuptools
+wheel
+diffusers==0.32.2
+accelerate==1.4.0
+transformers==4.49.0
+einops
+opencv-python
+numpy
+omegaconf
+tqdm
+trimesh
+pymeshlab
+pygltflib
+xatlas
+scikit-image
+mmgp==3.2.7
+rembg
+onnxruntime

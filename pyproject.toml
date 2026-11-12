@@ -1,0 +1,35 @@
+[project]
+name = "caster"
+version = "0.1.0"
+description = "Local text/image to textured 3D model app (SDXL-Lightning concepts + Hunyuan3D-2GP)"
+requires-python = "==3.10.*"
+dependencies = [
+    # torch comes from the CUDA 12.4 index: see spike/constraints.txt and the install command below
+    "torch==2.5.1",
+    "torchvision==0.20.1",
+    # model stack (versions pinned to what step 1 and milestone 1 were measured with)
+    "diffusers==0.32.2",
+    "transformers==4.49.0",
+    "accelerate==1.4.0",
+    "peft==0.14.0",
+    "mmgp==3.2.7",
+    "huggingface_hub<1.0",
+    "einops", "opencv-python", "numpy", "omegaconf", "tqdm", "scikit-image",
+    "trimesh", "pymeshlab", "pygltflib", "xatlas",
+    "rembg", "onnxruntime",
+    "ninja", "pybind11", "setuptools", "wheel",
+    # app
+    "fastapi", "uvicorn", "python-multipart", "send2trash", "truststore",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "httpx"]
+
+# Install / update (from the project folder):
+#   uv pip install --python .venv\Scripts\python.exe --system-certs -r pyproject.toml --extra dev ^
+#     --constraint spike\constraints.txt --extra-index-url https://download.pytorch.org/whl/cu124 ^
+#     --index-strategy unsafe-best-match
+# The two compiled Hunyuan extensions are built separately (see spike/ notes and the milestone 1 report).
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

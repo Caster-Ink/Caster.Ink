@@ -1,0 +1,8 @@
+[
+  {
+    "id": "prompt-to-model",
+    "title": "Prompt to model",
+    "recording": "barrel-prompt-to-model",
+    "realTime": "concepts 1 min 21 s, cast 4 min 5 s on an RTX 2060 6 GB"
+  }
+]

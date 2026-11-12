@@ -1,0 +1,16 @@
+{
+  "_comment": "Style presets. The concept prompt is: lead + your prompt + tail + framing. Edit freely; restart Caster.Ink to apply. Describe materials and colours, not mood: words like 'dark fantasy' and 'gothic' bring in heavy shadows (tested 2026-11-10). 'start' is how each take begins: 'white_edges' (white around the edges of the starting noise: objects come out smaller and on white) or 'noise' (plain noise). Toon, Chibi, Low poly and Sci-fi use 'noise' because white edges drew panels or discs behind objects in those styles (tested 2026-11-12). A style without 'start' uses 'noise'.",
+  "framing": "the entire object fully visible and small in the frame, wide shot with lots of empty white space around it, isolated on a pure white background, centered, three-quarter view, flat even lighting",
+  "styles": [
+    {"id": "freeform", "name": "Freeform", "lead": "3D model of ", "tail": "", "start": "white_edges"},
+    {"id": "realistic", "name": "Realistic", "lead": "realistic 3D model of ", "tail": ", true-to-life materials, matte surfaces", "start": "white_edges"},
+    {"id": "hand_painted", "name": "Hand-painted", "lead": "stylized hand-painted 3D game asset of ", "tail": ", painterly textures, fantasy game art", "start": "white_edges"},
+    {"id": "toon", "name": "Toon", "lead": "cartoon toon-shaded 3D model of ", "tail": ", bold simple shapes, bright flat colors", "start": "noise"},
+    {"id": "low_poly", "name": "Low poly", "lead": "low poly 3D model of ", "tail": ", flat-shaded faceted geometry, simple colors", "start": "noise"},
+    {"id": "voxel", "name": "Voxel", "lead": "voxel art 3D model of ", "tail": ", built from small cubes, blocky", "start": "white_edges"},
+    {"id": "chibi", "name": "Chibi", "lead": "cute chibi 3D figure of ", "tail": ", big head, small body, rounded shapes", "start": "noise"},
+    {"id": "sci_fi", "name": "Sci-fi", "lead": "sci-fi 3D asset of ", "tail": ", futuristic hard-surface design, panel lines, painted accents", "start": "noise"},
+    {"id": "dark_fantasy", "name": "Dark fantasy", "lead": "3D asset of ", "tail": ", weathered, aged materials, charcoal and iron colors", "start": "white_edges"},
+    {"id": "clay", "name": "Clay", "lead": "claymation clay sculpture of ", "tail": ", matte plasticine texture, handmade look", "start": "white_edges"}
+  ]
+}
