@@ -1,0 +1,378 @@
+# Caster.Ink roadmap. This file is the main copy.
+#
+# Phases are in order: now, before-launch, launch, after-launch, parked, done.
+# Every item has: id, title, area, status.
+# Optional: needs, depends_on, after, source, notes, open_questions, done, links.
+#   area:      one of the values in `areas` below
+#   status:    open | in-progress | waiting | done   (waiting = waits on the owner: a GPU OK, a hand test, a decision)
+#   needs:     what it waits on, for example gpu-ok, hand-test, decision, download-ok
+#   depends_on / links: ids of other items in this file
+#   after:     a timing condition in plain words
+#   source:    the project note the item came from
+# tests/test_roadmap.py checks this file.
+updated: 2026-11-13
+
+areas: [app, ui, website, release, linux]
+
+phases:
+  - id: now
+    name: Now
+    items:
+      # --- needs a GPU run ---
+      - id: white-edge-real-run
+        title: White-edge concept start, real run in the app
+        area: app
+        status: waiting
+        needs: [gpu-ok]
+        source: framing-text-strength.md
+        notes: >-
+          Built 2026-11-12, per style (white edges for Freeform, Realistic, Hand-painted, Voxel, Dark fantasy, Clay;
+          plain noise for Toon, Low poly, Chibi, Sci-fi). Checked with test scripts on the GPU, not yet in the app.
+
+      - id: w2-real-recordings
+        title: "Website demo W2: real recordings"
+        area: website
+        status: in-progress
+        needs: [gpu-ok]
+        source: caster-website-plan.md
+        notes: >-
+          Built and checked on fake tapes. Still to record: prompt to model (re-record), cactus concept to model,
+          the Blender round trip (a script flattens the cactus base; shown to the owner before it runs), a batch of
+          war hammer, stone well and treasure chest, and the vintage sports car with Extra views and Solid windows.
+          Includes updating the demo's copy of the styles (per-style start). A GPU OK is needed before EACH
+          recording. Worked on in a separate session.
+        open_questions:
+          - Which library casts go in the demo first, and when do fresh showcase casts get made?
+
+      # --- needs a hand test in the real window ---
+      - id: settings-real-window-test
+        title: "Settings page: hand test in the real window"
+        area: ui
+        status: waiting
+        needs: [hand-test]
+        source: github-release-prep.md
+        notes: The Change… dialogs and the gear button. Checked so far only in the browser with fake engines.
+
+      - id: window-real-window-checks
+        title: "Window: remembered switches in the real window, display scaling other than 100%"
+        area: ui
+        status: waiting
+        needs: [hand-test]
+        source: caster-ink-window.md
+        notes: >-
+          Remembered switches were checked only in the browser, not in the desktop window. Both monitors are at
+          100% scaling, so other scaling needs Windows' scaling setting changed for the test.
+
+      - id: export-print-check-real-window
+        title: Export and print check, tried in the real window
+        area: app
+        status: waiting
+        needs: [hand-test]
+        source: caster-layer1-plan.md
+        notes: Built 2026-11-08 (milestone 6), exports verified on 14 casts by script. Not yet tried by hand.
+
+      # --- after the current GPU runs ---
+      - id: cutout-finished-state
+        title: A job shows as finished before its cutout review is ready
+        area: ui
+        status: open
+        after: the current GPU runs are finished
+        source: ui-finished-before-cutout.md
+        notes: >-
+          Reported 2026-11-13 as a dishonest UI. Likely involves the "preparing" run state and how app.js groups
+          states (not checked). Cutouts now take 15-18 s, so the wrong placement shows for longer.
+
+      - id: concept-jobs-clutter
+        title: Finished concept jobs clutter the queue history
+        area: ui
+        status: open
+        needs: [decision]
+        after: the current GPU runs are finished
+        source: ui-finished-before-cutout.md
+        open_questions:
+          - Remove them from the history, collapse them, or something else?
+
+      # --- small fix ---
+      - id: pyproject-missing-deps
+        title: pywebview and pythonnet are missing from pyproject.toml
+        area: release
+        status: open
+        source: linux-build-assessment.md
+        notes: >-
+          Both are installed in .venv (6.2.1 and 3.1.0) but not listed, so a fresh install from pyproject.toml
+          would lack them (not tested). Checked 2026-11-13: still missing.
+
+  - id: before-launch
+    name: Before launch
+    items:
+      - id: flat-base-threshold
+        title: Decide the flat-base warning threshold of the print check
+        area: app
+        status: open
+        needs: [decision]
+        depends_on: [export-print-check-real-window]
+        source: caster-layer1-plan.md
+        notes: The current value, 5% of the footprint, was a guess; 9 of 14 casts warned (2026-11-08).
+
+      - id: blender-repaint-real
+        title: "Blender round trip: repaint an imported shape on the real models"
+        area: app
+        status: open
+        needs: [gpu-ok, decision]
+        links: [w2-real-recordings]
+        source: caster-layer1-plan.md
+        notes: >-
+          Never run on the real models. The W2 Blender recording (cactus) would do this repaint and may count
+          as the check. Untested guess: importing a shape from an Extra views cast repaints with the old views, so
+          removed parts may leave their colour behind.
+        open_questions:
+          - Offer an "import without old views" option?
+
+      - id: selectable-text-copy-buttons
+        title: Selectable text and copy buttons (reuse a prompt, copy a seed)
+        area: ui
+        status: open
+        needs: [decision]
+        source: ui-finished-before-cutout.md
+        notes: >-
+          Text selection is off because pywebview's text_select defaults to False. Guess: 1-2 hours for selectable
+          text, about an afternoon for both.
+        open_questions:
+          - Which values get copy buttons?
+          - Selectable everywhere, or only in some areas?
+
+      - id: licence-accept-step
+        title: Licence accept step before model downloads
+        area: release
+        status: open
+        source: caster-website-plan.md
+        notes: Today downloads are allowed with CASTER_ONLINE=1, and the README explains the licences.
+
+      - id: scripted-comfyui-setup
+        title: Scripted ComfyUI setup for Extra views and Solid windows
+        area: release
+        status: open
+        links: [licence-accept-step]
+        notes: >-
+          A downloader or installer step that installs a pinned ComfyUI, the ComfyUI-GGUF node and the five
+          Qwen-Image-Edit files, then points Settings at it. caster/machine.py already finds ComfyUI in any folder.
+          Chosen 2026-11-13 instead of running Qwen without ComfyUI.
+
+      - id: fresh-machine-install-test
+        title: Test a complete install and download on a fresh machine
+        area: release
+        status: open
+        needs: [download-ok]
+        source: README.md
+        notes: >-
+          Not tested yet. Also write down the exact commands that build the two Hunyuan3D extensions (they were not
+          recorded at the time).
+
+      - id: bigger-gpu-preset
+        title: '"Bigger GPU" preset for the current model stack'
+        area: app
+        status: open
+        needs: [decision]
+        links: [hunyuan-pbr-texture-model]
+        source: caster-website-plan.md
+        notes: >-
+          Detect VRAM and choose values for settings that already exist (mmgp profile, octree, possibly the
+          full-size Hunyuan3D-2 shape model instead of 2mini); the user can override them. Not checked yet: what
+          each mmgp profile does, and how much VRAM the full-size shape model needs.
+        open_questions:
+          - How to test it without a bigger GPU (a rented cloud GPU, a tester, or ship it marked untested)?
+
+      - id: linux-build
+        title: Linux build
+        area: linux
+        status: open
+        needs: [decision]
+        source: linux-build-assessment.md
+        notes: >-
+          Read-only assessment done 2026-11-12: Windows-only code in 5 files, caster/app.py the biggest.
+          A tester who runs Linux on most of their machines is available, so testing can happen on real Linux.
+        open_questions:
+          - Window on Linux, the custom top bar or the desktop's own title bar?
+          - GTK or Qt?
+          - Install from source, or AppImage/Flatpak?
+
+      - id: commit-final-tapes
+        title: Commit the final demo tapes
+        area: website
+        status: open
+        depends_on: [w2-real-recordings]
+        source: caster-website-plan.md
+        notes: recordings/ is git-ignored until then; the final tapes need a .gitignore exception.
+
+      - id: w3-research
+        title: "Website W3: research"
+        area: website
+        status: open
+        source: caster-website-plan.md
+        notes: >-
+          Reading only. Payment services (fees, sales tax, custom amount with a $25 preset, a "No thanks" path,
+          delivering pre-release builds); the Hunyuan usage cap wording for the FAQ; a list of questions about the
+          hosting server.
+        open_questions:
+          - Which payment service, and how do pre-release builds reach supporters?
+          - Hosting server setup (web server, HTTPS, how the folder is uploaded, Umami)?
+          - Model licence handling, once the current licence texts are checked?
+
+      - id: w4-site-pages
+        title: "Website W4: site pages"
+        area: website
+        status: open
+        depends_on: [w3-research]
+        source: caster-website-plan.md
+        notes: >-
+          Home (demo at the top, supporters ticker under it, FAQ near the bottom), Download with the pay box,
+          Support, News, Roadmap and Supporters, in the app's look.
+        open_questions:
+          - Is zero a valid amount in the pay box, or is "No thanks" the only free path?
+          - "Names file for the ticker: where it lives on the server, its format, and how it gets edited?"
+
+      - id: roadmap-web-page
+        title: Roadmap page on caster.ink
+        area: website
+        status: open
+        needs: [decision]
+        links: [w4-site-pages]
+        notes: Part of W4. Waits on the owner's description of the layout; nothing designed or built yet.
+        open_questions:
+          - Which items are shown publicly? (Decide together with the layout.)
+
+      - id: w5-docs
+        title: "Website W5: full docs"
+        area: website
+        status: open
+        source: caster-website-plan.md
+        notes: >-
+          Install, first cast, every panel and switch, review stops, export and print check, the Blender round
+          trip, Settings, long prompts (token chunks, weighting), the per-style white-edge start, troubleshooting.
+
+  - id: launch
+    name: Launch
+    items:
+      - id: launch
+        title: "Launch: the repo goes public, the site goes live, first release, all together"
+        area: release
+        status: open
+        source: caster-website-plan.md
+
+  - id: after-launch
+    name: After launch
+    items:
+      - id: discord-supporter-bot
+        title: Discord bot for supporter names (the first mod to act decides)
+        area: website
+        status: open
+        depends_on: [w4-site-pages]
+        source: caster-website-plan.md
+        open_questions:
+          - When does the Discord open, and who are the helpers?
+
+      - id: gallery-submissions
+        title: Gallery made of user submissions
+        area: website
+        status: open
+        source: caster-website-plan.md
+        notes: Through Discord first, later an upload option in the app's Library.
+        open_questions:
+          - >-
+            Who approves submissions, what a submission includes, the submitter's permission and terms, and where
+            the files are stored?
+
+      - id: library-render-thumbnails
+        title: Library thumbnails show a render of the model, not the input image
+        area: ui
+        status: open
+        source: README.md
+
+  - id: parked
+    name: Parked
+    items:
+      - id: whisker-removal-option
+        title: Whisker removal option
+        area: app
+        status: open
+        source: whisker-removal-option.md
+        notes: Whiskers never look good coming out of the model. Not planned yet.
+        open_questions:
+          - Where in the pipeline (concept prompt, image edit before the cast, or mesh clean-up after)?
+          - What form the option takes (a switch, per style, on or off by default)?
+
+      - id: low-poly-style
+        title: The Low poly style doesn't come out very low poly
+        area: app
+        status: open
+        source: README.md
+
+      - id: qwen-image-21-angles-lora
+        title: Look at the Qwen-Image 2.1 Multiple-Angles LoRA for Extra views
+        area: app
+        status: open
+        source: caster-revision-models-notes.md
+        notes: Released Oct 2026, trained on objects. Its base-model needs are unchecked.
+
+      - id: hunyuan-pbr-texture-model
+        title: Newer Hunyuan texture model (PBR), candidate for a high-VRAM model stack
+        area: app
+        status: open
+        links: [bigger-gpu-preset]
+        notes: Makes separate colour, roughness and metal maps, but needs about 21 GB of VRAM.
+
+      - id: spdx-headers
+        title: SPDX licence headers in source files
+        area: release
+        status: open
+        source: github-release-prep.md
+
+      - id: editor-and-revision-models
+        title: 3D editor with selective recast; AI models that revise an existing 3D model
+        area: app
+        status: open
+        source: caster-revision-models-notes.md
+        notes: Long-term. Not pursued unless the owner asks; a fresh search comes first, because this area moves fast.
+
+      - id: later-layers
+        title: >-
+          Later layers: triangle budgets, LODs, FBX export, rigging and animation, retopology, texture upscaling,
+          Mac support, installer and uninstaller
+        area: release
+        status: open
+        source: caster-layer1-plan.md
+
+  - id: done
+    name: Done
+    items:
+      - id: styles-materials-not-mood
+        title: Style templates describe materials, not mood
+        area: app
+        status: done
+        done: 2026-11-10
+        source: caster-revision-models-notes.md
+        notes: Checked 2026-11-13 in caster/styles.json.
+
+      - id: birefnet-real-cast
+        title: BiRefNet-lite cutouts, real cast in the app
+        area: app
+        status: done
+        done: 2026-11-13
+        source: background-removal-u2net.md
+        notes: >-
+          Cast cutouts use BiRefNet-lite in a short-lived process with a 12 GB memory cap. 5 real casts (chest,
+          cat, cottage, book, mushroom) finished with no errors.
+
+      - id: demo-settings-gear-hidden
+        title: The website demo hides the Settings gear
+        area: website
+        status: done
+        source: caster-website-plan.md
+        notes: Date not recorded. Checked 2026-11-13 in site/demo-src/demo.css.
+
+      - id: readme-repository-url
+        title: The README has the real repository URL
+        area: release
+        status: done
+        source: github-release-prep.md
+        notes: Date not recorded. Checked 2026-11-13 in README.md.

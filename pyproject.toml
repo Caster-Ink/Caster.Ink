@@ -23,7 +23,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "httpx"]
+dev = ["pytest", "httpx", "pyyaml"]  # pyyaml: tests/test_roadmap.py reads docs/roadmap.yaml
 
 # Install / update (from the project folder):
 #   uv pip install --python .venv\Scripts\python.exe --system-certs -r pyproject.toml --extra dev ^
