@@ -404,7 +404,7 @@ class Service:
     def _cut(self, image):
         cutter = self._cutter
         if cutter is None:
-            from .framing import remove_background as cutter
+            from .framing import cast_cutout as cutter
         return cutter(image)
 
     # ---- cutout preparation (CPU, in a background thread of this process) -----------------------
@@ -423,6 +423,8 @@ class Service:
                 raw.save(run_dir / "input_nobg_raw.png")
                 files["nobg_raw"] = "input_nobg_raw.png"
                 cleaned, report = cutout_mod.clean(raw, source=image, remove_strands=_options_of(r)["remove_strands"])
+                from .framing import CAST_REMOVER
+                report["remover"] = CAST_REMOVER
             else:
                 cleaned, report = image.convert("RGBA"), {"skipped": "the image already had transparency"}
             cleaned.save(run_dir / "input_nobg.png")

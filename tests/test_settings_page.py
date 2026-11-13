@@ -64,6 +64,7 @@ def test_models_folder_change_is_saved_and_needs_a_restart(home, make_service):
     d = c.post("/api/machine-settings", json={"changes": {"models_dir": str(home / "weights")}}).json()
     assert d["models"]["restart_needed"] is True
     assert "u2net/u2net.onnx" in d["models"]["missing"]
+    assert "u2net/birefnet-general-lite.onnx" in d["models"]["missing"]
     assert d["models"]["in_use"] == str(config.MODELS)  # this process keeps the old one
 
 

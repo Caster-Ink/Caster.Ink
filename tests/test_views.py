@@ -334,7 +334,7 @@ def qwen_params(tmp):
 @pytest.fixture
 def no_rembg(monkeypatch):
     from caster.engines.fake import fake_cutout
-    monkeypatch.setattr(qwen, "remove_background", fake_cutout)
+    monkeypatch.setattr(qwen, "cast_cutout", fake_cutout)
 
 
 def test_qwen_engine_makes_files_and_tidies_up(tmp_path, no_rembg):

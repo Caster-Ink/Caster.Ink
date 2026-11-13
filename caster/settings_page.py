@@ -10,7 +10,8 @@ from pathlib import Path
 
 from . import config, machine
 
-# What the models folder should hold (spike/download_models.py downloads these).
+# What the models folder should hold. Hugging Face models download on first use with CASTER_ONLINE=1; the two
+# background removers (u2net/) are downloaded by rembg on first use (see framing.py).
 MODEL_FOLDERS = (
     "hf/hub/models--stabilityai--stable-diffusion-xl-base-1.0",
     "hf/hub/models--ByteDance--SDXL-Lightning",
@@ -19,6 +20,7 @@ MODEL_FOLDERS = (
     "hf/hub/models--tencent--Hunyuan3D-2",
     "hf/hub/models--tencent--Hunyuan3D-2mv",
     "u2net/u2net.onnx",
+    "u2net/birefnet-general-lite.onnx",
 )
 FOLDER_KEYS = ("library_dir", "models_dir", "comfy_dir", "comfy_models_dir")
 FILE_KEYS = ("comfy_python", "comfy_model_paths_file")

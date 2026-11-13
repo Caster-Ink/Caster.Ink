@@ -17,6 +17,17 @@ from caster.service import Service  # noqa: E402
 from caster.worker import WorkerClient  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def no_real_cutout_process(monkeypatch):
+    """The real cast remover (BiRefNet-lite) takes about 8.5 GB of RAM per image: no test may start it by accident.
+    Tests that need cast_cutout's child process replace framing._child_command with a small script."""
+    from caster import framing
+
+    def refuse(model, src, out):
+        raise AssertionError("a test tried to start the real background remover process")
+    monkeypatch.setattr(framing, "_child_command", refuse)
+
+
 def wait_for(cond, timeout=10.0, interval=0.05, what="condition"):
     end = time.time() + timeout
     while time.time() < end:

@@ -10,7 +10,7 @@ from pathlib import Path
 from PIL import Image
 
 from .. import config, cutout, views
-from ..framing import remove_background
+from ..framing import cast_cutout
 from . import comfy
 from .base import Engine, JobCancelled
 
@@ -128,7 +128,7 @@ class QwenEngine(Engine):
             out, nobg = run_dir / task["out"], run_dir / task["nobg"]
             out.parent.mkdir(parents=True, exist_ok=True)
             image.save(out)
-            cleaned, _ = cutout.clean(remove_background(image), source=image)
+            cleaned, _ = cutout.clean(cast_cutout(image), source=image)
             cleaned.save(nobg)
             key = "front" if relight else task["view"]
             seconds = round(time.time() - t, 1)

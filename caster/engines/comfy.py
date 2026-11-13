@@ -19,6 +19,7 @@ from .. import config
 CREATE_SUSPENDED = 0x00000004
 CREATE_NO_WINDOW = 0x08000000
 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
+JOB_OBJECT_LIMIT_PROCESS_MEMORY = 0x100
 EXTENDED_LIMIT_INFORMATION = 9
 
 
@@ -34,9 +35,12 @@ class _Extended(ctypes.Structure):
 
 
 class KillOnCloseJob:
-    """Windows Job Object: every process in it is killed when `close()` runs or this process dies."""
+    """Windows Job Object: every process in it is killed when `close()` runs or this process dies.
 
-    def __init__(self):
+    `memory_limit` (bytes, optional): each process in the job can commit at most this much; allocations beyond it
+    fail inside that process (it gets an out-of-memory error) instead of starving the whole machine."""
+
+    def __init__(self, memory_limit: int = None):
         k = self._k = ctypes.WinDLL("kernel32", use_last_error=True)
         k.CreateJobObjectW.restype = wt.HANDLE
         k.CreateJobObjectW.argtypes = [wt.LPVOID, wt.LPCWSTR]
@@ -48,6 +52,9 @@ class KillOnCloseJob:
             raise ctypes.WinError(ctypes.get_last_error())
         info = _Extended()
         info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if memory_limit:
+            info.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_PROCESS_MEMORY
+            info.ProcessMemoryLimit = int(memory_limit)
         if not k.SetInformationJobObject(self.handle, EXTENDED_LIMIT_INFORMATION, ctypes.byref(info), ctypes.sizeof(info)):
             raise ctypes.WinError(ctypes.get_last_error())
 
@@ -61,10 +68,10 @@ class KillOnCloseJob:
             self.handle = None
 
 
-def start_in_job(args, **kwargs):
+def start_in_job(args, memory_limit: int = None, **kwargs):
     """Start a process suspended, put it in a new job, then let it run, so anything it starts is in the job too."""
     proc = subprocess.Popen(args, creationflags=CREATE_SUSPENDED | CREATE_NO_WINDOW, **kwargs)
-    job = KillOnCloseJob()
+    job = KillOnCloseJob(memory_limit)
     try:
         job.add(proc._handle)
         ntdll = ctypes.WinDLL("ntdll")

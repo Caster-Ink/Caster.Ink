@@ -71,7 +71,9 @@ $env:CASTER_ONLINE = "1"
 ```
 
 The SDXL models download when you first draw concepts, Hunyuan3D-2mini and Hunyuan3D-2.0 when you first cast,
-Hunyuan3D-2mv the first time you cast with Extra views, and the background remover (u2net) on first use. They go
+Hunyuan3D-2mv the first time you cast with Extra views, and the two background removers on first use (u2net,
+168 MB, for the framing check on concepts; BiRefNet-lite, 214 MB, for cutouts). The background removers download
+even without `CASTER_ONLINE`, because rembg fetches them itself. They go
 into `models\` in the project folder, or the folder chosen in Settings. Close Caster.Ink when the downloads are
 done, and start it normally from then on. (A complete download on a fresh machine has not been tested yet.)
 
