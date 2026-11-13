@@ -45,14 +45,6 @@ phases:
           - Which library casts go in the demo first, and when do fresh showcase casts get made?
 
       # --- needs a hand test in the real window ---
-      - id: settings-real-window-test
-        title: "Settings page: hand test in the real window"
-        area: ui
-        status: waiting
-        needs: [hand-test]
-        source: github-release-prep.md
-        notes: The Change… dialogs and the gear button. Checked so far only in the browser with fake engines.
-
       - id: window-real-window-checks
         title: "Window: remembered switches in the real window, display scaling other than 100%"
         area: ui
@@ -70,27 +62,6 @@ phases:
         needs: [hand-test]
         source: caster-layer1-plan.md
         notes: Built 2026-11-08 (milestone 6), exports verified on 14 casts by script. Not yet tried by hand.
-
-      # --- after the current GPU runs ---
-      - id: cutout-finished-state
-        title: A job shows as finished before its cutout review is ready
-        area: ui
-        status: open
-        after: the current GPU runs are finished
-        source: ui-finished-before-cutout.md
-        notes: >-
-          Reported 2026-11-13 as a dishonest UI. Likely involves the "preparing" run state and how app.js groups
-          states (not checked). Cutouts now take 15-18 s, so the wrong placement shows for longer.
-
-      - id: concept-jobs-clutter
-        title: Finished concept jobs clutter the queue history
-        area: ui
-        status: open
-        needs: [decision]
-        after: the current GPU runs are finished
-        source: ui-finished-before-cutout.md
-        open_questions:
-          - Remove them from the history, collapse them, or something else?
 
       # --- small fix ---
       - id: pyproject-missing-deps
@@ -127,19 +98,6 @@ phases:
           removed parts may leave their colour behind.
         open_questions:
           - Offer an "import without old views" option?
-
-      - id: selectable-text-copy-buttons
-        title: Selectable text and copy buttons (reuse a prompt, copy a seed)
-        area: ui
-        status: open
-        needs: [decision]
-        source: ui-finished-before-cutout.md
-        notes: >-
-          Text selection is off because pywebview's text_select defaults to False. Guess: 1-2 hours for selectable
-          text, about an afternoon for both.
-        open_questions:
-          - Which values get copy buttons?
-          - Selectable everywhere, or only in some areas?
 
       - id: licence-accept-step
         title: Licence accept step before model downloads
@@ -362,6 +320,45 @@ phases:
         notes: >-
           Cast cutouts use BiRefNet-lite in a short-lived process with a 12 GB memory cap. 5 real casts (chest,
           cat, cottage, book, mushroom) finished with no errors.
+
+      - id: settings-real-window-test
+        title: "Settings page: hand test in the real window"
+        area: ui
+        status: done
+        done: 2026-11-13
+        source: github-release-prep.md
+        notes: The Change… dialogs and the gear button, tested by hand in the desktop window.
+
+      - id: cutout-finished-state
+        title: A job shows as finished before its cutout review is ready
+        area: ui
+        status: done
+        done: 2026-11-13
+        source: ui-finished-before-cutout.md
+        notes: >-
+          Fixed together with concept-jobs-clutter as one change: a run whose cutout is being made is listed under
+          Now as a "Cutout" row (CPU) instead of only showing its concepts job under Finished.
+
+      - id: concept-jobs-clutter
+        title: Finished concept jobs clutter the queue history
+        area: ui
+        status: done
+        done: 2026-11-13
+        source: ui-finished-before-cutout.md
+        notes: >-
+          Decided: when a run is fully done, its earlier history rows fold under the finished model's row, collapsed
+          by default and expandable.
+
+      - id: selectable-text-copy-buttons
+        title: Selectable text and copy buttons (reuse a prompt, copy a seed)
+        area: ui
+        status: done
+        done: 2026-11-13
+        source: ui-finished-before-cutout.md
+        notes: >-
+          Copy buttons on hover for the prompt, the full concept prompt and seeds (take tiles and the cast's Seed);
+          not on queue rows. Text is selectable only in some areas (run and detail details). Checked in the browser
+          with fake engines; the clipboard inside the real desktop window was not checked.
 
       - id: demo-settings-gear-hidden
         title: The website demo hides the Settings gear
