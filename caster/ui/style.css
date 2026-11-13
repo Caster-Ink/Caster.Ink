@@ -27,8 +27,20 @@ html, body { height: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--font);
   display: flex; flex-direction: column; overflow: hidden;
+  user-select: none;  /* the desktop window (pywebview) adds the same; text is selectable only where .selectable says */
 }
 button, input, textarea, select { font: inherit; color: inherit; }
+input, textarea, .selectable, .selectable * { user-select: text; }
+.selectable { cursor: text; }
+
+/* Copy buttons: shown while the pointer is over their .copyable container (or when focused with the keyboard). */
+.copy-btn {
+  opacity: 0; transition: opacity .12s; margin-left: 6px; padding: 2px 6px; vertical-align: middle;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); color: var(--text-2);
+  font-size: 12px; line-height: 1.2; font-weight: 500; text-transform: none; letter-spacing: 0; cursor: pointer;
+}
+.copyable:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--text-3); }
 h2, h3 { margin: 0; font-weight: 600; }
 .hidden { display: none !important; }
 
@@ -217,6 +229,9 @@ textarea:focus, input:focus, select:focus { border-color: var(--accent); box-sha
 .take-badge.ok { color: var(--ok); }
 .take-badge.warn { color: var(--warn); }
 .take-foot { display: flex; justify-content: space-between; padding: 6px 10px; font-size: 12px; color: var(--text-3); }
+.take-cell { position: relative; }  /* only here: a positioned title would cover the detail view's close × */
+.take-cell .take { display: block; width: 100%; }
+.take-cell .copy-btn { position: absolute; top: 8px; right: 8px; margin: 0; }  /* beside the tile's button, not inside it */
 
 .viewer-box { position: relative; height: min(58vh, 560px); border-radius: var(--radius); overflow: hidden;
   background: radial-gradient(ellipse at 50% 40%, #2e333b, #16181c 75%); border: 1px solid var(--line); }
@@ -259,6 +274,11 @@ model-viewer { width: 100%; height: 100%; --poster-color: transparent; }
 .job-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .job-sub { color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .job-actions { display: flex; gap: 6px; flex: none; }
+.job-group { display: flex; flex-direction: column; gap: 6px; }
+.job-earlier { display: flex; flex-direction: column; gap: 6px; margin-left: 28px; }
+.job-earlier .job { opacity: .8; }
+.link.job-toggle { white-space: nowrap; color: var(--text-2); font-weight: 500; }  /* grey, so it doesn't read as part of Open */
+.link.job-toggle:hover { color: var(--text); }
 .link { background: none; border: 0; color: var(--accent-2); cursor: pointer; padding: 0; font-weight: 600; }
 .check { display: flex; gap: 10px; align-items: flex-start; color: var(--text-2); font-size: 13px; cursor: pointer; }
 .check input { margin-top: 3px; accent-color: var(--accent); }
@@ -268,7 +288,7 @@ model-viewer { width: 100%; height: 100%; --poster-color: transparent; }
 .sheet { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
   box-shadow: var(--shadow); width: min(1100px, 100%); max-height: 100%; overflow: auto; padding: 22px; }
 .sheet-small { width: min(460px, 100%); }
-.close { position: absolute; right: 12px; top: 8px; background: none; border: 0; font-size: 26px; color: var(--text-2); cursor: pointer; }
+.close { position: absolute; z-index: 2; right: 12px; top: 8px; background: none; border: 0; font-size: 26px; color: var(--text-2); cursor: pointer; }
 .detail-body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; }
 .detail-visual { height: 520px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line);
   background: radial-gradient(ellipse at 50% 40%, #2e333b, #16181c 75%); display: grid; place-items: center; }

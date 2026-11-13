@@ -9,6 +9,7 @@ const state = {
   tab: "create", info: null, styles: [], style: "freeform", status: null,
   current: null, run: null, selectedTake: null, view: "model",
   stageSeen: {}, renderKeys: {}, lib: [], libLoadedAt: 0, detailId: null, confirmFn: null,
+  openGroups: new Set(),  // finished runs whose earlier queue rows are shown (until the app is closed)
 };
 
 const STAGES = {
@@ -60,6 +61,36 @@ function toast(msg, bad = false) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.add("hidden"), bad ? 6000 : 3000);
 }
+/* Copy buttons: any element with data-copy (the text) and data-what (e.g. "Seed") copies on click. */
+function copyBtn(value, what) {
+  return `<button type="button" class="copy-btn" data-copy="${esc(value)}" data-what="${esc(what)}" ` +
+    `title="Copy ${esc(what.toLowerCase())}" aria-label="Copy ${esc(what.toLowerCase())}">⧉</button>`;
+}
+function setCopy(sel, value, what) {  // for copy buttons written in index.html
+  const b = $(sel);
+  if (!b) return;  // an index.html from before this button existed (seen with a cached page): just no button
+  b.dataset.copy = value || "";
+  b.dataset.what = what;
+  b.classList.toggle("hidden", !value);
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall back below */ }
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+  ta.remove();
+  return ok;
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-copy]");
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();  // capture phase: the tile or card underneath doesn't also react
+  const ok = await copyText(b.dataset.copy);
+  toast(ok ? `${b.dataset.what} copied` : `Couldn't copy the ${b.dataset.what.toLowerCase()}`, !ok);
+}, true);
+
 async function act(fn, okMsg) {
   try { const r = await fn(); if (okMsg) toast(okMsg); return r; } catch (e) { toast(e.message, true); return null; }
 }
@@ -90,7 +121,10 @@ function fileUrl(run, rel, bust = "") {
 }
 function runTitle(r) { return r.prompt || (r.upload_name ? `Uploaded image: ${r.upload_name}` : r.source === "recast" ? "Re-cast" : "Uploaded image"); }
 function activeJob(run) { return (run.jobs || []).find((j) => ACTIVE.includes(j.state)); }
-function fact(k, v, wide = false) { return `<div class="fact${wide ? " wide" : ""}"><div class="fact-k">${esc(k)}</div><div class="fact-v">${esc(v)}</div></div>`; }
+function fact(k, v, wide = false, copyWhat = null) {
+  return `<div class="fact${wide ? " wide" : ""}${copyWhat ? " copyable" : ""}"><div class="fact-k">${esc(k)}${copyWhat ? copyBtn(v, copyWhat) : ""}</div>` +
+    `<div class="fact-v selectable">${esc(v)}</div></div>`;
+}
 
 /* ---------------- tabs ---------------- */
 function showTab(name) {
@@ -430,6 +464,7 @@ async function refreshRun() {
   $("#stage-run").classList.remove("hidden");
 
   $("#run-title").textContent = runTitle(run);
+  setCopy("#run-title-copy", run.prompt, "Prompt");  // uploaded images have no prompt: no button
   $("#run-meta").textContent = [run.prompt ? styleName(run.style) : "", fmtDate(run.created), { recast: "re-cast", edited: "edited shape" }[run.source] || ""].filter(Boolean).join(" · ");
   const [stateText, stateCls] = RUN_STATE[run.state] || [run.state, ""];
   $("#run-state").className = `tag ${stateCls}`;
@@ -509,10 +544,11 @@ function renderConcepts(run, job) {
   if (changed("concepts", [run.id, takes.length, state.selectedTake])) {
     $("#concepts").innerHTML = takes.map((t) => {
       const ok = t.framing && t.framing.ok;
-      return `<button class="take${t.take === state.selectedTake ? " selected" : ""}" data-take="${t.take}" title="${esc(ok ? "Whole object in frame" : (t.framing || {}).reason)}">
+      // The copy button sits beside the tile's button (a button can't hold another button).
+      return `<div class="take-cell copyable"><button class="take${t.take === state.selectedTake ? " selected" : ""}" data-take="${t.take}" title="${esc(ok ? "Whole object in frame" : (t.framing || {}).reason)}">
         <img src="${fileUrl(run, t.file)}" alt="Concept take ${t.take}" loading="lazy">
         <span class="take-badge ${ok ? "ok" : "warn"}">${ok ? "✓ good framing" : `⚠ ${esc((t.framing || {}).reason || "unchecked")}`}</span>
-        <span class="take-foot"><span>Take ${t.take}</span><span>seed ${t.seed}</span></span></button>`;
+        <span class="take-foot"><span>Take ${t.take}</span><span>seed ${t.seed}</span></span></button>${copyBtn(t.seed, "Seed")}</div>`;
     }).join("");
   }
   $("#cast-btn").disabled = !!job || state.selectedTake == null;
@@ -740,7 +776,7 @@ function factsHtml(run) {
   const madeViews = Object.keys(run.views || {}).filter((v) => v !== "front");
   if (madeViews.length) out.push(fact("Extra views", madeViews.map((v) => VIEW_LABEL[v]).join(", ")));
   if (c.faces_model != null) out.push(fact("Faces", Number(c.faces_model).toLocaleString()));
-  if (c.seed != null) out.push(fact("Seed", c.seed));
+  if (c.seed != null) out.push(fact("Seed", c.seed, false, "Seed"));
   if (run.picked_take != null) out.push(fact("Picked take", run.picked_take));
   if (c.peak_gpu_mib != null) out.push(fact("Peak GPU", `${Number(c.peak_gpu_mib).toLocaleString()} MiB`));
   if (run.prompt) out.push(fact("Style", styleName(run.style)));
@@ -773,6 +809,7 @@ async function openDetail(id) {
   if (!run) return;
   state.detailId = id;
   $("#detail-title").textContent = runTitle(run);
+  setCopy("#detail-title-copy", run.prompt, "Prompt");
   $("#detail-meta").innerHTML = `${esc(styleName(run.style))} · ${esc(fmtDate(run.created))} · ${stateTag(run.state)}`;
   const vis = $("#detail-visual");
   if (run.files && run.files.model) {
@@ -784,7 +821,7 @@ async function openDetail(id) {
     vis.innerHTML = `<span class="hint">No model yet</span>`;
   }
   const facts = factsHtml(run);
-  const prompt = run.concepts && run.concepts.full_prompt ? fact("Full concept prompt", run.concepts.full_prompt, true) : "";
+  const prompt = run.concepts && run.concepts.full_prompt ? fact("Full concept prompt", run.concepts.full_prompt, true, "Full concept prompt") : "";
   $("#detail-facts").innerHTML = facts + prompt;
   const takes = (run.concepts && run.concepts.takes) || [];
   $("#detail-takes").innerHTML = takes.map((t) =>
@@ -850,18 +887,50 @@ async function refreshQueue() {
   $("#pause-btn").textContent = q.paused ? "Resume queue" : "Pause queue";
   const now = q.jobs.filter((j) => j.state === "running" || j.state === "gpu_busy");
   const next = q.jobs.filter((j) => j.state === "queued");
-  const done = q.jobs.filter((j) => ["done", "failed", "cancelled"].includes(j.state)).slice(-30).reverse();
+  const preparing = runs.filter((r) => r.state === "preparing");  // cutout being made on the CPU: no queue job
+  const finished = finishedGroups(q.jobs, runs);
   const pick = runs.filter((r) => WAITING_FOR_YOU[r.state]);
   $("#queue-summary").textContent = `${next.length} queued${q.paused ? " · paused: nothing new starts until you resume" : ""}`;
-  if (!changed("queue", [q, pick.map((r) => [r.id, r.state])])) return;
-  $("#q-now").innerHTML = now.map((j) => jobRow(j, "now")).join("");
+  if (!changed("queue", [q, pick.map((r) => [r.id, r.state]), preparing.map((r) => r.id), finished.map((g) => g.runId),
+    [...state.openGroups]])) return;
+  $("#q-now").innerHTML = preparing.map(cutoutRow).join("") + now.map((j) => jobRow(j, "now")).join("");
   $("#q-next").innerHTML = next.map((j, i) => jobRow(j, "next", i, next.length)).join("");
-  $("#q-done").innerHTML = done.map((j) => jobRow(j, "done")).join("");
+  $("#q-done").innerHTML = finished.map(finishedRow).join("");
   $("#q-pick").innerHTML = pick.map((r) => `<div class="job"><span class="job-kind">${WAITING_FOR_YOU[r.state][0]}</span>
       <div class="job-main"><div class="job-label">${esc(runTitle(r))}</div><div class="job-sub">${esc(styleName(r.style))} · ${esc(fmtDate(r.created))}</div></div>
       <div class="job-actions"><button class="btn btn-sm btn-primary" data-open="${esc(r.id)}">${WAITING_FOR_YOU[r.state][1]}</button></div></div>`).join("");
 }
-function jobRow(j, where, i = 0, n = 0) {
+/* A run whose cutout is being made (state "preparing") has no queue job, so without this row it would only show up
+   under Finished, through its concepts job. */
+function cutoutRow(r) {
+  return `<div class="job"><span class="job-kind">Cutout</span>
+    <div class="job-main"><div class="job-label">${esc(runTitle(r))}</div><div class="job-sub">making the cutout (CPU)</div></div>
+    <div class="job-actions"><button class="link" data-open="${esc(r.id)}">Open</button></div></div>`;
+}
+
+/* Finished rows, newest first, at most FINISHED_ROWS. All jobs of a run that is done (has its model) fold into one
+   row: its newest job, with the earlier ones (concept rounds, shape step, views, failed attempts) behind a toggle. */
+const FINISHED_ROWS = 30;
+function finishedGroups(jobs, runs) {
+  const doneRuns = new Set(runs.filter((r) => r.state === "done").map((r) => r.id));
+  const groups = [], byRun = {};
+  for (const j of jobs.filter((x) => ["done", "failed", "cancelled"].includes(x.state)).reverse()) {
+    if (!doneRuns.has(j.run_id)) { groups.push({ runId: null, head: j, earlier: [] }); continue; }
+    if (byRun[j.run_id]) { byRun[j.run_id].earlier.push(j); continue; }
+    groups.push(byRun[j.run_id] = { runId: j.run_id, head: j, earlier: [] });
+  }
+  return groups.slice(0, FINISHED_ROWS);
+}
+function finishedRow(g) {
+  if (!g.earlier.length) return jobRow(g.head, "done");
+  const open = state.openGroups.has(g.runId), n = g.earlier.length;
+  const toggle = `<button class="link job-toggle" data-toggle="${esc(g.runId)}" aria-expanded="${open}">` +
+    `${open ? "▾" : "▸"} ${n} earlier step${n === 1 ? "" : "s"}</button>`;
+  const earlier = open ? `<div class="job-earlier">${g.earlier.map((j) => jobRow(j, "done")).join("")}</div>` : "";
+  return `<div class="job-group">${jobRow(g.head, "done", 0, 0, toggle)}${earlier}</div>`;
+}
+
+function jobRow(j, where, i = 0, n = 0, extra = "") {
   const kind = j.kind === "concepts" ? "Concepts" : j.kind === "views" ? "Views" : "Cast";
   const sub = [];
   if (j.kind === "concepts") sub.push(`${(j.params.seeds || []).length} takes`);
@@ -872,7 +941,7 @@ function jobRow(j, where, i = 0, n = 0) {
   if (j.state === "failed") sub.push(`failed: ${(j.error || "").split("\n")[0]}`);
   if (j.state === "cancelled") sub.push("cancelled");
   if (j.state === "done" && j.finished) sub.push(`finished ${fmtDate(j.finished)}`);
-  const acts = [];
+  const acts = extra ? [extra] : [];
   if (where === "next") {
     acts.push(`<button class="btn btn-sm" data-move="${j.id}" data-to="${i - 1}" ${i === 0 ? "disabled" : ""} title="Move up">↑</button>`);
     acts.push(`<button class="btn btn-sm" data-move="${j.id}" data-to="${i + 1}" ${i === n - 1 ? "disabled" : ""} title="Move down">↓</button>`);
@@ -1149,6 +1218,10 @@ function bind() {
     else if (t.dataset.retry) await act(() => post(`/api/jobs/${t.dataset.retry}/retry`));
     else if (t.dataset.move) await act(() => post(`/api/jobs/${t.dataset.move}/move`, { index: Number(t.dataset.to) }));
     else if (t.dataset.open) { setCurrent(t.dataset.open); showTab("create"); return; }
+    else if (t.dataset.toggle) {
+      const id = t.dataset.toggle;
+      if (state.openGroups.has(id)) state.openGroups.delete(id); else state.openGroups.add(id);
+    }
     else return;
     refreshQueue();
   });

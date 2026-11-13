@@ -30,7 +30,7 @@ def main(argv=None):
                     help="use this library folder for this run only (default: the one chosen in Settings)")
     ap.add_argument("--fake", action="store_true", help="fake engines: no GPU, no models")
     ap.add_argument("--fake-delay", type=float, default=0.0,
-                    help="with --fake: seconds each fake stage takes, to see the progress display")
+                    help="with --fake: seconds each fake stage (and the fake cutout) takes, to see the progress display")
     ap.add_argument("--idle-timeout", type=float, default=60.0,
                     help="seconds without work before the GPU worker exits and frees the GPU")
     ap.add_argument("--record", type=Path, default=None, metavar="DIR",
@@ -52,6 +52,13 @@ def main(argv=None):
     cutter = None
     if args.fake:
         from .engines.fake import fake_cutout as cutter
+        if args.fake_delay:  # pause like a real cutout, so the queue's "Cutout" row can be seen
+            import time
+            instant_cutter = cutter
+
+            def cutter(img):
+                time.sleep(args.fake_delay)
+                return instant_cutter(img)
     service = Service(args.library, WorkerClient(mode="process", fake=args.fake, idle_timeout=args.idle_timeout,
                                                  fake_delay=args.fake_delay), cutter=cutter)
     app = create_app(service, ui_dir=config.UI_DIR, fake=args.fake)

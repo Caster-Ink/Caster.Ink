@@ -104,14 +104,14 @@
         <div id="stage-run" class="hidden">
           <div class="run-head">
             <div>
-              <div id="run-title" class="run-title"></div>
-              <div id="run-meta" class="run-meta"></div>
+              <div class="run-title copyable"><span id="run-title" class="selectable"></span><button type="button" id="run-title-copy" class="copy-btn hidden" data-what="Prompt" title="Copy prompt" aria-label="Copy prompt">⧉</button></div>
+              <div id="run-meta" class="run-meta selectable"></div>
             </div>
             <span id="run-state" class="tag"></span>
           </div>
 
           <div id="run-note" class="note hidden"></div>
-          <div id="run-error" class="error hidden"></div>
+          <div id="run-error" class="error selectable hidden"></div>
 
           <div id="progress" class="progress hidden">
             <div class="progress-top">
@@ -376,8 +376,8 @@
       <div class="detail-body">
         <div class="detail-visual" id="detail-visual"></div>
         <div class="detail-info">
-          <h2 id="detail-title"></h2>
-          <div id="detail-meta" class="run-meta"></div>
+          <h2 class="copyable"><span id="detail-title" class="selectable"></span><button type="button" id="detail-title-copy" class="copy-btn hidden" data-what="Prompt" title="Copy prompt" aria-label="Copy prompt">⧉</button></h2>
+          <div id="detail-meta" class="run-meta selectable"></div>
           <div id="detail-facts" class="facts"></div>
           <div id="detail-takes" class="strip"></div>
           <div id="x-panel" class="export hidden">
