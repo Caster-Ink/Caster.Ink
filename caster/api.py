@@ -60,6 +60,10 @@ class MakeViewsIn(BaseModel):
     views: list[str] | None = None
 
 
+class LightIn(BaseModel):
+    on: bool = True
+
+
 class MoveIn(BaseModel):
     index: int
 
@@ -203,6 +207,10 @@ def create_app(service, ui_dir: Path = None, fake: bool = False) -> FastAPI:
     @app.post("/api/runs/{run_id}/views/{view}/solid")
     def solid_view(run_id: str, view: str):
         return call(service.solid_view, run_id, view)
+
+    @app.post("/api/runs/{run_id}/views/{view}/light")
+    def match_view_light(run_id: str, view: str, body: LightIn):
+        return call(service.match_view_light, run_id, view, body.on)
 
     @app.post("/api/runs/{run_id}/views/{view}")
     async def upload_view(run_id: str, view: str, file: UploadFile = File(...)):

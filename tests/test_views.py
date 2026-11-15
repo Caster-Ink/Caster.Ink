@@ -254,6 +254,100 @@ def test_old_recipe_without_options_still_casts(make_service):
     assert svc.lib.read(r["id"]).get("views") is None
 
 
+# ---- Match front light ------------------------------------------------------------------------
+
+def views_made(svc, rid):
+    svc.make_views(rid)
+    wait_for(lambda: len(svc.lib.read(rid)["views"]) == 4 and state(svc, rid) == "waiting_views", what="views made")
+
+
+def test_match_light_writes_new_files_and_undo_restores_the_entry(make_service):
+    svc = make_service()
+    rid = upload(svc)
+    until(svc, rid, "waiting_views")
+    views_made(svc, rid)
+    run_dir = svc.lib.dir(rid)
+    before = svc.lib.read(rid)["views"]["back"]
+    own = (run_dir / before["nobg"]).read_bytes()
+    entry = svc.match_view_light(rid, "back")["views"]["back"]
+    assert entry["light_matched"] is True
+    assert (entry["file"], entry["nobg"]) == ("views/back_lit.png", "views/back_lit_nobg.png")
+    assert entry["unmatched"] == {"file": before["file"], "nobg": before["nobg"]}
+    assert (run_dir / entry["file"]).is_file() and (run_dir / entry["nobg"]).is_file()
+    assert (run_dir / before["nobg"]).read_bytes() == own  # the view's own file is untouched
+    front = np.asarray(Image.open(run_dir / "views" / "front_nobg.png").convert("RGBA"))
+    lit = np.asarray(Image.open(run_dir / entry["nobg"]).convert("RGBA"))
+    assert np.array_equal(lit[..., 3], np.asarray(Image.open(run_dir / before["nobg"]).convert("RGBA"))[..., 3])
+    assert abs(lit[..., :3][lit[..., 3] >= 128].mean() - front[..., :3][front[..., 3] >= 128].mean()) < 2
+    assert svc.match_view_light(rid, "back")["views"]["back"] == entry  # matching twice changes nothing
+    assert svc.match_view_light(rid, "back", on=False)["views"]["back"] == before
+    others = svc.lib.read(rid)["views"]
+    assert "light_matched" not in others["left"] and "light_matched" not in others["right"]
+
+
+def test_matched_views_feed_the_shape_and_the_paint(make_service):
+    svc = make_service()
+    rid = upload(svc)
+    until(svc, rid, "waiting_views")
+    views_made(svc, rid)
+    svc.match_view_light(rid, "left")
+    svc.continue_from_views(rid)
+    until(svc, rid, "done")
+    jobs = svc.run(rid)["jobs"]
+    assert jobs[-2]["params"]["views"]["left"] == "views/left_lit_nobg.png"
+    assert jobs[-1]["params"]["colour_views"]["left"] == "views/left_lit_nobg.png"
+    assert jobs[-1]["params"]["colour_views"]["back"] == "views/back_nobg.png"
+
+
+def test_match_light_is_refused_for_an_empty_slot_or_the_wrong_state(make_service):
+    svc = make_service()
+    rid = upload(svc)
+    until(svc, rid, "waiting_views")
+    with pytest.raises(ValueError, match="no such view"):
+        svc.match_view_light(rid, "left")
+    with pytest.raises(ValueError, match="no such view"):
+        svc.match_view_light(rid, "front")
+    svc.upload_view(rid, "left", png())
+    svc.continue_from_views(rid)
+    until(svc, rid, "done")
+    with pytest.raises(ValueError, match="not waiting for a views review"):
+        svc.match_view_light(rid, "left")
+
+
+def test_redo_upload_and_solid_each_leave_the_view_unmatched(make_service):
+    svc = make_service()
+    rid = upload(svc)
+    until(svc, rid, "waiting_views")
+    views_made(svc, rid)
+    for name in ("back", "left", "right"):
+        svc.match_view_light(rid, name)
+    svc.make_views(rid, ["back"])
+    wait_for(lambda: "light_matched" not in svc.lib.read(rid)["views"]["back"] and state(svc, rid) == "waiting_views", what="redo")
+    assert svc.lib.read(rid)["views"]["back"]["nobg"] == "views/back_nobg.png"
+    svc.upload_view(rid, "left", png())
+    left = svc.lib.read(rid)["views"]["left"]
+    assert "light_matched" not in left and "unmatched" not in left and left["nobg"] == "views/left_nobg.png"
+    svc.solid_view(rid, "right")
+    wait_for(lambda: svc.lib.read(rid)["views"]["right"].get("solid") is True and state(svc, rid) == "waiting_views", what="solid")
+    right = svc.lib.read(rid)["views"]["right"]
+    assert "light_matched" not in right and "unmatched" not in right
+    assert (right["file"], right["nobg"]) == ("views/right.png", "views/right_nobg.png")
+    assert svc.run(rid)["jobs"][-1]["params"]["tasks"][0]["image"] == "views/right.png"  # the solid edit worked on the view's own image
+
+
+def test_api_match_light_on_and_off(make_service):
+    svc = make_service()
+    c = TestClient(create_app(svc))
+    rid = upload(svc)
+    until(svc, rid, "waiting_views")
+    views_made(svc, rid)
+    on = c.post(f"/api/runs/{rid}/views/back/light", json={"on": True})
+    assert on.status_code == 200 and on.json()["views"]["back"]["light_matched"] is True
+    off = c.post(f"/api/runs/{rid}/views/back/light", json={"on": False})
+    assert off.status_code == 200 and "light_matched" not in off.json()["views"]["back"]
+    assert c.post(f"/api/runs/{rid}/views/nonsense/light", json={"on": True}).status_code == 400
+
+
 def test_api_views_flow(make_service):
     svc = make_service()
     c = TestClient(create_app(svc))

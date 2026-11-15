@@ -60,6 +60,11 @@ def _options_of(recipe: dict) -> dict:
     return _clean_options(recipe.get("options"))  # recipes from before the review steps have none
 
 
+def _without_light_match(entry: dict) -> dict:
+    """A view entry without the light-match fields ("Match front light" in the views review)."""
+    return {k: v for k, v in entry.items() if k not in ("light_matched", "unmatched")}
+
+
 # Create and batch switches remembered between starts, under "choices" in library\settings.json. Extra views, Solid
 # windows and Auto-pick are left out on purpose: they add a lot of time or skip the review stops, so they start off
 # every time (the user's choice, 2026-11-10).
@@ -299,7 +304,7 @@ class Service:
             return
         have = dict(r.get("views") or {})
         for name, entry in result["views"].items():  # merged, so a solid-windows edit keeps what's known about the view it edited
-            have[name] = {**have.get(name, {}), **entry}
+            have[name] = {**_without_light_match(have.get(name, {})), **entry}  # a new image is not light-matched
         r = self.lib.update(r["id"], views=have, error=None)
         if _options_of(r)["review_views"]:
             self.lib.update(r["id"], state="waiting_views")
@@ -351,6 +356,43 @@ class Service:
             self.jobs.add("views", run_id, {"run_dir": str(self.lib.dir(run_id)), "tasks": [self._solid_task(view)]},
                           batch_id=(r.get("pending_cast") or {}).get("batch_id"), label=r["prompt"] or "uploaded image")
             return self.lib.read(run_id)
+
+    def match_view_light(self, run_id: str, view: str, on: bool = True) -> dict:
+        """Match this view's brightness and colour to the front (on), or put the view's own image back (off).
+
+        The matched image goes in new files, views/<view>_lit.png and _lit_nobg.png; the view's own files are never
+        changed, and its entry keeps them under "unmatched"."""
+        from . import lightmatch
+        with self.lock:
+            r = self.lib.read(run_id)
+            self._require_views_state(r)
+            self._busy_check(run_id)
+            have = dict(r.get("views") or {})
+            if view not in views_mod.VIEWS or view not in have:
+                raise ValueError(f"no such view to match: {view}")
+            entry = have[view]
+            if not on:
+                have[view] = {**_without_light_match(entry), **entry.get("unmatched", {})}
+                return self.lib.update(run_id, views=have)
+            if entry.get("light_matched"):
+                return r
+            if "front" not in have:
+                raise ValueError("there is no front image to match to yet")
+        # outside the lock, like upload_view: under a second, but other calls needn't wait for it
+        run_dir = self.lib.dir(run_id)
+        matched = lightmatch.match_to_front(Image.open(run_dir / entry["nobg"]), Image.open(run_dir / have["front"]["nobg"]))
+        file, nobg = f"views/{view}_lit.png", f"views/{view}_lit_nobg.png"
+        matched.save(run_dir / nobg)
+        lightmatch.on_white(matched).save(run_dir / file)
+        with self.lock:
+            r = self.lib.read(run_id)
+            self._require_views_state(r)
+            have = dict(r.get("views") or {})
+            if have.get(view) != entry or "front" not in have:
+                raise ValueError(f"the {view} view changed while it was being matched; try again")
+            have[view] = {**entry, "file": file, "nobg": nobg, "light_matched": True,
+                          "unmatched": {"file": entry["file"], "nobg": entry["nobg"]}}
+            return self.lib.update(run_id, views=have)
 
     def upload_view(self, run_id: str, view: str, data: bytes) -> dict:
         """The user's own image for one view."""

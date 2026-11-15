@@ -682,11 +682,13 @@ function renderViews(run, job) {
     $("#views-grid").innerHTML = frontCard + slots.map((name) => {
       const v = have[name];
       const img = v ? `<img src="${fileUrl(run, v.file, viewsPanel.bust)}" alt="${esc(VIEW_LABEL[name])}">` : "Empty. Drop an image here, or Qwen makes it.";
-      return `<div class="view-card" data-view="${name}"><div class="view-head"><span>${esc(VIEW_LABEL[name])}</span><span class="hint">${v ? `${v.source === "upload" ? "your image" : "Qwen"}${v.solid ? " · solid glass" : ""}` : ""}</span></div>
+      return `<div class="view-card" data-view="${name}"><div class="view-head"><span>${esc(VIEW_LABEL[name])}</span><span class="hint">${v ? `${v.source === "upload" ? "your image" : "Qwen"}${v.solid ? " · solid glass" : ""}${v.light_matched ? " · light matched" : ""}` : ""}</span></div>
         <div class="view-img${v ? "" : " empty"}">${img}</div>
         <div class="view-actions">
           <button class="btn btn-sm" data-act="upload">Use my image</button>
-          ${v ? `<button class="btn btn-sm" data-act="redo">Redo</button>${v.solid ? "" : `<button class="btn btn-sm" data-act="solid" title="Stops see-through openings. About 5.4 minutes.">Make glass solid</button>`}<button class="btn btn-sm btn-quiet" data-act="clear">Clear</button>` : ""}
+          ${v ? `<button class="btn btn-sm" data-act="redo">Redo</button>${v.light_matched
+            ? `<button class="btn btn-sm" data-act="unlight" title="Puts this view's own image back.">Undo light match</button>`
+            : `<button class="btn btn-sm" data-act="light" title="Makes this view as bright as the front, with the same overall colour. Details stay as they are. Under a second.">Match front light</button>`}${v.solid ? "" : `<button class="btn btn-sm" data-act="solid" title="Stops see-through openings. About 5.4 minutes.">Make glass solid</button>`}<button class="btn btn-sm btn-quiet" data-act="clear">Clear</button>` : ""}
         </div></div>`;
     }).join("");
   }
@@ -1006,6 +1008,8 @@ function bind() {
     if (b.dataset.act === "upload") { viewsPanel.uploadFor = name; $("#view-file").click(); return; }
     if (b.dataset.act === "redo") await act(() => post(`${runPath()}/views/make`, { views: [name] }), `Remaking the ${VIEW_LABEL[name].toLowerCase()} view.`);
     if (b.dataset.act === "solid") await act(() => post(`${runPath()}/views/${name}/solid`), `Making the glass solid in the ${VIEW_LABEL[name].toLowerCase()} view.`);
+    if (b.dataset.act === "light") await act(() => post(`${runPath()}/views/${name}/light`, { on: true }), `Matched the ${VIEW_LABEL[name].toLowerCase()} view to the front's light.`);
+    if (b.dataset.act === "unlight") await act(() => post(`${runPath()}/views/${name}/light`, { on: false }), `Put the ${VIEW_LABEL[name].toLowerCase()} view's own image back.`);
     if (b.dataset.act === "clear") await act(() => api("DELETE", `${runPath()}/views/${name}`));
     refreshRun();
   });
