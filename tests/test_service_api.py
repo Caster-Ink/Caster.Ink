@@ -213,10 +213,17 @@ def test_recipes_from_before_weighting_read_as_off():
     assert _options_of({"options": {"review_cutout": True}})["weighting"] is False
 
 
-def test_new_prompt_runs_use_the_white_edge_start(make_service):
+def white_edges_on(svc, style_id="realistic"):
+    """No shipped style uses the white-edge start since 2026-11-13 (it mounted long objects on boards), but a user
+    can still set it in styles.json. This turns it on for one style in this service's own copy of the styles."""
+    next(s for s in svc.styles["styles"] if s["id"] == style_id)["start"] = "white_edges"
+
+
+def test_new_prompt_runs_in_a_white_edge_style_use_the_white_edge_start(make_service):
     svc = make_service(start=False)  # jobs stay queued, so their params can be read
-    one = svc.create_from_prompt("crate")
-    batch = svc.add_batch(["a", "b"])
+    white_edges_on(svc)
+    one = svc.create_from_prompt("crate", style="realistic")
+    batch = svc.add_batch(["a", "b"], style="realistic")
     assert one["concept_start"] == "white_edges"
     params = {j["run_id"]: j["params"] for j in svc.jobs.jobs if j["kind"] == "concepts"}
     assert params[one["id"]]["start"] == "white_edges"
@@ -224,22 +231,35 @@ def test_new_prompt_runs_use_the_white_edge_start(make_service):
     assert all(svc.lib.read(rid)["concept_start"] == "white_edges" for rid in batch["runs"])
 
 
-def test_styles_that_drew_panels_use_plain_noise(make_service):
+def test_freeform_runs_use_plain_noise(make_service):
+    """Freeform went back to plain noise on 2026-11-13 (all styles did): white edges mounted long objects on boards
+    (spike/mounted_check.py). Freeform is also the default style, for single runs and batches."""
     svc = make_service(start=False)
-    runs = {s: svc.create_from_prompt("fox", style=s) for s in ("toon", "chibi", "low_poly", "sci_fi", "clay")}
+    one = svc.create_from_prompt("a war hammer")
+    batch = svc.add_batch(["a sword", "a spear"])
     params = {j["run_id"]: j["params"] for j in svc.jobs.jobs if j["kind"] == "concepts"}
-    for style in ("toon", "chibi", "low_poly", "sci_fi"):
+    assert one["style"] == "freeform" and one["concept_start"] == "noise"
+    assert params[one["id"]]["start"] == "noise"
+    assert all(params[rid]["start"] == "noise" for rid in batch["runs"])
+    assert all(svc.lib.read(rid)["concept_start"] == "noise" for rid in batch["runs"])
+
+
+def test_every_shipped_style_uses_plain_noise(make_service):
+    svc = make_service(start=False)
+    ids = [s["id"] for s in svc.styles["styles"]]
+    runs = {s: svc.create_from_prompt("fox", style=s) for s in ids}
+    params = {j["run_id"]: j["params"] for j in svc.jobs.jobs if j["kind"] == "concepts"}
+    for style in ids:
         assert runs[style]["concept_start"] == "noise" and params[runs[style]["id"]]["start"] == "noise"
-    assert params[runs["clay"]["id"]]["start"] == "white_edges"
 
 
 def test_style_start_settings():
     from caster import styles
     data = styles.load()
     starts = {s["id"]: styles.concept_start(s["id"], data) for s in data["styles"]}
-    assert starts == {"freeform": "white_edges", "realistic": "white_edges", "hand_painted": "white_edges",
-                      "toon": "noise", "low_poly": "noise", "voxel": "white_edges", "chibi": "noise",
-                      "sci_fi": "noise", "dark_fantasy": "white_edges", "clay": "white_edges"}
+    assert starts == {k: "noise" for k in ("freeform", "realistic", "hand_painted", "toon", "low_poly", "voxel",
+                                           "chibi", "sci_fi", "dark_fantasy", "clay")}
+    assert all(s["start"] == "noise" for s in data["styles"])  # written out, so a user can see where to change it
     plain = {"styles": [{"id": "x", "lead": "", "tail": ""}, {"id": "y", "lead": "", "tail": "", "start": "grey"}]}
     assert styles.concept_start("x", plain) == "noise"
     import pytest
@@ -249,8 +269,9 @@ def test_style_start_settings():
 
 def test_takes_record_their_start_and_old_runs_redraw_with_plain_noise(make_service):
     svc = make_service()
+    white_edges_on(svc)
     c = client(svc)
-    rid = c.post("/api/runs/prompt", json={"prompt": "crate"}).json()["id"]
+    rid = c.post("/api/runs/prompt", json={"prompt": "crate", "style": "realistic"}).json()["id"]
     wait_for(lambda: run_state(c, rid) == "waiting_pick")
     assert [t["start"] for t in c.get(f"/api/runs/{rid}").json()["concepts"]["takes"]] == ["white_edges"] * 4
     old = svc.lib.read(rid)  # make it look like a run from before 2026-11-12
@@ -263,9 +284,29 @@ def test_takes_record_their_start_and_old_runs_redraw_with_plain_noise(make_serv
     assert "concept_start" not in svc.lib.read(rid)
 
 
+def test_runs_made_with_white_edges_keep_them_on_redraw_after_the_style_changed(make_service):
+    """Runs from 2026-11-12 and 2026-11-13 have concept_start white_edges in their recipe; their Redraw keeps it,
+    even though the style now says noise."""
+    from caster import styles
+    svc = make_service()
+    white_edges_on(svc)
+    c = client(svc)
+    rid = c.post("/api/runs/prompt", json={"prompt": "a war hammer", "style": "realistic"}).json()["id"]
+    wait_for(lambda: run_state(c, rid) == "waiting_pick")
+    svc.styles = styles.load()  # the shipped styles: realistic is noise again
+    assert styles.concept_start("realistic", svc.styles) == "noise"
+    c.post(f"/api/runs/{rid}/redraw")
+    wait_for(lambda: len(c.get(f"/api/runs/{rid}").json()["concepts"]["takes"]) == 8, what="redraw")
+    takes = c.get(f"/api/runs/{rid}").json()["concepts"]["takes"]
+    assert [t["start"] for t in takes] == ["white_edges"] * 8
+    assert svc.lib.read(rid)["concept_start"] == "white_edges"
+
+
 def test_pick_with_ui_options_keeps_the_concept_start(make_service):
-    c = client(make_service())
-    rid = c.post("/api/runs/prompt", json={"prompt": "crate"}).json()["id"]
+    svc = make_service()
+    white_edges_on(svc)
+    c = client(svc)
+    rid = c.post("/api/runs/prompt", json={"prompt": "crate", "style": "realistic"}).json()["id"]
     wait_for(lambda: run_state(c, rid) == "waiting_pick")
     c.post(f"/api/runs/{rid}/pick", json={"take": 1, "options": {"review_cutout": False}})
     wait_for(lambda: run_state(c, rid) == "done", what="cast")
