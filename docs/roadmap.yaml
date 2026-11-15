@@ -10,7 +10,7 @@
 #   after:     a timing condition in plain words
 #   source:    the project note the item came from
 # tests/test_roadmap.py checks this file.
-updated: 2026-11-13
+updated: 2026-11-14
 
 areas: [app, ui, website, release, linux]
 
@@ -19,16 +19,6 @@ phases:
     name: Now
     items:
       # --- needs a GPU run ---
-      - id: white-edge-real-run
-        title: White-edge concept start, real run in the app
-        area: app
-        status: waiting
-        needs: [gpu-ok]
-        source: framing-text-strength.md
-        notes: >-
-          Built 2026-11-12, per style (white edges for Freeform, Realistic, Hand-painted, Voxel, Dark fantasy, Clay;
-          plain noise for Toon, Low poly, Chibi, Sci-fi). Checked with test scripts on the GPU, not yet in the app.
-
       - id: w2-real-recordings
         title: "Website demo W2: real recordings"
         area: website
@@ -52,16 +42,8 @@ phases:
         needs: [hand-test]
         source: caster-ink-window.md
         notes: >-
-          Remembered switches were checked only in the browser, not in the desktop window. Both monitors are at
-          100% scaling, so other scaling needs Windows' scaling setting changed for the test.
-
-      - id: export-print-check-real-window
-        title: Export and print check, tried in the real window
-        area: app
-        status: waiting
-        needs: [hand-test]
-        source: caster-layer1-plan.md
-        notes: Built 2026-11-08 (milestone 6), exports verified on 14 casts by script. Not yet tried by hand.
+          Remembered switches: tested by hand in the desktop window on 2026-11-14, they work. Still to test: display
+          scaling other than 100% (both monitors are at 100%, so the test needs Windows' scaling setting changed).
 
       # --- small fix ---
       - id: pyproject-missing-deps
@@ -72,6 +54,26 @@ phases:
         notes: >-
           Both are installed in .venv (6.2.1 and 3.1.0) but not listed, so a fresh install from pyproject.toml
           would lack them (not tested). Checked 2026-11-13: still missing.
+
+      # --- Linux ---
+      - id: linux-build
+        title: Linux build
+        area: linux
+        status: open
+        needs: [decision]
+        source: linux-build-assessment.md
+        notes: >-
+          Read-only assessment done 2026-11-12: Windows-only code in 5 files, caster/app.py the biggest.
+          A tester who runs Linux on most of their machines is available, so testing can happen on real Linux.
+          Re-checked 2026-11-14: since the BiRefNet-lite change, every cast's background removal runs in a Windows
+          Job Object with a 12 GB memory cap (framing.cast_cutout via engines/comfy.start_in_job), so on Linux casts
+          fail until that is ported, not just Extra views. The cap needs a Linux equivalent (a cgroup memory limit or
+          RLIMIT_AS; not tested), and tests/test_remover_choice.py uses a real job object. One cutout used 8.5 GB of
+          RAM, a minimum for test machines.
+        open_questions:
+          - Window on Linux, the custom top bar or the desktop's own title bar?
+          - GTK or Qt?
+          - Install from source, or AppImage/Flatpak?
 
   - id: before-launch
     name: Before launch
@@ -140,20 +142,6 @@ phases:
         open_questions:
           - How to test it without a bigger GPU (a rented cloud GPU, a tester, or ship it marked untested)?
 
-      - id: linux-build
-        title: Linux build
-        area: linux
-        status: open
-        needs: [decision]
-        source: linux-build-assessment.md
-        notes: >-
-          Read-only assessment done 2026-11-12: Windows-only code in 5 files, caster/app.py the biggest.
-          A tester who runs Linux on most of their machines is available, so testing can happen on real Linux.
-        open_questions:
-          - Window on Linux, the custom top bar or the desktop's own title bar?
-          - GTK or Qt?
-          - Install from source, or AppImage/Flatpak?
-
       - id: commit-final-tapes
         title: Commit the final demo tapes
         area: website
@@ -206,7 +194,7 @@ phases:
         source: caster-website-plan.md
         notes: >-
           Install, first cast, every panel and switch, review stops, export and print check, the Blender round
-          trip, Settings, long prompts (token chunks, weighting), the per-style white-edge start, troubleshooting.
+          trip, Settings, long prompts (token chunks, weighting), troubleshooting.
 
   - id: launch
     name: Launch
@@ -359,6 +347,30 @@ phases:
           Copy buttons on hover for the prompt, the full concept prompt and seeds (take tiles and the cast's Seed);
           not on queue rows. Text is selectable only in some areas (run and detail details). Checked in the browser
           with fake engines; the clipboard inside the real desktop window was not checked.
+
+      - id: white-edge-real-run
+        title: "White-edge concept start: tested, then turned off"
+        area: app
+        status: done
+        done: 2026-11-13
+        source: framing-text-strength.md
+        notes: >-
+          Built 2026-11-12, per style. On 2026-11-13 it turned long, thin or flat objects (hammers, swords, spears,
+          staffs, bows, keys) into things mounted on frames, plaques or boards: Freeform 36 of 36 takes; Realistic,
+          Hand-painted, Voxel, Dark fantasy and Clay 20 of 20; plain noise 0 (spike/mounted_check.py). No mask or
+          prompt variant fixed it, so every style now uses plain noise (caster/styles.json). The Freeform app path
+          was checked on the GPU: pixel for pixel the same as the tested noise takes. The white-edge code stays: runs
+          made with it redraw with it, and a style can still be set to it.
+
+      - id: export-print-check-real-window
+        title: Export and print check, tried in the real window
+        area: app
+        status: done
+        done: 2026-11-14
+        source: caster-layer1-plan.md
+        notes: >-
+          Built 2026-11-08 (milestone 6), exports verified on 14 casts by script. Tried by hand in the desktop
+          window on 2026-11-14: works.
 
       - id: demo-settings-gear-hidden
         title: The website demo hides the Settings gear

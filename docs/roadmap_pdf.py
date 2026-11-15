@@ -39,9 +39,10 @@ PHASE_NOTES = {
 STATUS_LABEL = {"open": "Open", "in-progress": "In progress", "waiting": "Waiting", "done": "Done"}
 NEEDS_LABEL = {"gpu-ok": "GPU OK", "hand-test": "Hand test", "decision": "Decision", "download-ok": "Download OK"}
 GROUPS_NOW = {  # sub-headings inside "Now", shown above the item that starts each group (in the YAML's order)
-    "white-edge-real-run": "Needs a GPU run",
+    "w2-real-recordings": "Needs a GPU run",
     "window-real-window-checks": "Needs a hand test in the real window",
     "pyproject-missing-deps": "Small fix",
+    "linux-build": "Linux",
 }
 
 CSS = """
