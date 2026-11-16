@@ -10,7 +10,7 @@ from pathlib import Path
 from PIL import Image
 
 from .. import config, cutout, views
-from ..framing import cast_cutout
+from ..framing import cast_cutout, own_roles
 from . import comfy
 from .base import Engine, JobCancelled
 
@@ -128,7 +128,7 @@ class QwenEngine(Engine):
             out, nobg = run_dir / task["out"], run_dir / task["nobg"]
             out.parent.mkdir(parents=True, exist_ok=True)
             image.save(out)
-            cleaned, _ = cutout.clean(cast_cutout(image), source=image)
+            cleaned, _ = cutout.clean(cast_cutout(image, roles=own_roles("extra-view models")), source=image)
             cleaned.save(nobg)
             key = "front" if relight else task["view"]
             seconds = round(time.time() - t, 1)

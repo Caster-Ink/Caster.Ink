@@ -85,6 +85,10 @@ class OpenIn(BaseModel):
     what: str
 
 
+class RetryIn(BaseModel):
+    safe: bool = False
+
+
 class ExportIn(BaseModel):
     format: str
     height_mm: float
@@ -220,6 +224,25 @@ def create_app(service, ui_dir: Path = None, fake: bool = False) -> FastAPI:
     @app.delete("/api/runs/{run_id}/views/{view}")
     def clear_view(run_id: str, view: str):
         return call(service.clear_view, run_id, view)
+
+    @app.post("/api/runs/{run_id}/views-error/dismiss")
+    def dismiss_views_error(run_id: str):
+        return call(service.dismiss_views_error, run_id)
+
+    # ---- a failed cast: Retry, Retry in safe mode, the failure report -------------------------
+    @app.post("/api/runs/{run_id}/retry")
+    def retry_run(run_id: str, body: RetryIn):
+        return call(service.retry_run, run_id, body.safe)
+
+    @app.post("/api/runs/{run_id}/report/reveal")
+    def reveal_report(run_id: str):
+        return {"revealed": call(service.reveal_report, run_id)}
+
+    @app.post("/api/open-invite")
+    def open_invite():
+        """The Discord invite in the failure message: opened in the default browser, never in Caster's window. Takes
+        no address, so nothing else can be opened through it."""
+        return {"opened": service.open_invite()}
 
     @app.post("/api/runs/{run_id}/shape-export")
     def shape_export(run_id: str, body: ShapeExportIn):

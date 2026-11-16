@@ -69,11 +69,12 @@ class JobQueue:
                 self._save()
             return dict(job)
 
-    def next_runnable(self):
+    def next_runnable(self, skip=None):
+        """The first queued job, or None. `skip(job)` -> True leaves a job waiting (Safe mode holds back 3D jobs)."""
         with self._lock:
             if self.paused or any(j["state"] in ("running", "gpu_busy") for j in self.jobs):
                 return None
-            return next((dict(j) for j in self.jobs if j["state"] == "queued"), None)
+            return next((dict(j) for j in self.jobs if j["state"] == "queued" and not (skip and skip(j))), None)
 
     def set_paused(self, paused: bool) -> None:
         with self._lock:

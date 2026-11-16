@@ -1,6 +1,7 @@
 """Which background remover each step uses (decided 2026-11-12): BiRefNet-lite for anything that becomes a 3D model,
 u2net for the crop check on concept takes. rembg is replaced by a stand-in, so no model is loaded or downloaded.
 cast_cutout's child process is replaced by small stand-in scripts, run as real processes in a real job object."""
+import os
 import sys
 import types
 from pathlib import Path
@@ -54,7 +55,9 @@ def test_cast_cutout_runs_birefnet_lite_in_a_child_process(tmp_path, monkeypatch
         "import os\nfrom PIL import Image\n"
         "img = Image.open(src).convert('RGBA'); img.putalpha(128); img.save(out)\n"
         "Path(out).with_name('pid.txt').write_text(str(os.getpid()))\n"))
-    out = framing.cast_cutout(Image.new("RGB", (64, 48), "white"))
+    memory = {}
+    out = framing.cast_cutout(Image.new("RGB", (64, 48), "white"), memory=memory)
+    assert set(memory) == {"peak_gb", "lowest_free_gb", "cap_gb"} and memory["cap_gb"] == 12.0  # every cutout
     assert seen == ["birefnet-general-lite"]
     assert out.mode == "RGBA" and out.size == (64, 48) and out.getpixel((5, 5))[3] == 128
 
@@ -73,8 +76,60 @@ def test_child_over_the_memory_cap_is_stopped(tmp_path, monkeypatch):
         "import traceback\n"
         "try:\n    block = bytearray(400 * 2**20)\n"
         "except MemoryError:\n    Path(out + '.err').write_text(traceback.format_exc()); sys.exit(1)\n"))
-    with pytest.raises(RuntimeError, match="more than 0.1 GB of memory"):
-        framing.cast_cutout(Image.new("RGB", (8, 8), "white"))
+    memory = {}
+    with pytest.raises(framing.CutoutMemoryError, match="the background remover reached its 0.1 GB cap") as caught:
+        framing.cast_cutout(Image.new("RGB", (8, 8), "white"), memory=memory)
+    info = caught.value.info
+    # Windows' own signal from the job's completion port (tested 2026-11-16): the cap is known for certain
+    assert info["cap_signal"] is True and info["limit"] == "cap" and info["certain"] is True
+    assert "Safe mode wouldn't help" in str(caught.value)
+    assert set(memory) == {"peak_gb", "lowest_free_gb", "cap_gb"} and memory["cap_gb"] == 0.1
+
+
+def test_out_of_memory_under_the_cap_is_windows(tmp_path, monkeypatch):
+    """A real child that fails with onnxruntime's wording but is nowhere near its cap: no cap signal, and what it had
+    plus what it asked for fits under the cap, so Windows refused it (certain)."""
+    _fake_child(tmp_path, monkeypatch, (
+        "Path(out + '.err').write_text('Traceback...\\nonnxruntime ... AllocateRawInternal Failed to allocate memory "
+        "for requested buffer of size 822083584')\nsys.exit(1)\n"))
+    with pytest.raises(framing.CutoutMemoryError) as caught:
+        framing.cast_cutout(Image.new("RGB", (8, 8), "white"), roles={os.getpid(): "app"})
+    info = caught.value.info
+    assert info["cap_signal"] is False and info["limit"] == "windows" and info["certain"] is True
+    assert info["request_mb"] == 822
+    first = str(caught.value).split("\n")[0]
+    assert first == "Out of memory during the cutout: Windows ran low on memory."
+    assert ["app"] == [r for r, _ in info["users"]["caster"] if r == "app"]
+    assert len(info["users"]["others"]) <= framing.TOP_PROGRAMS
+
+
+def test_which_limit():
+    gb = 2**30
+    assert framing.which_limit(True, 1 * gb, None, 12 * gb, 20 * gb) == ("cap", True)
+    assert framing.which_limit(None, 11.5 * gb, 0.8 * gb, 12 * gb, 0.1 * gb) == ("cap", True)
+    assert framing.which_limit(False, 8 * gb, 0.8 * gb, 12 * gb, 0.4 * gb) == ("windows", True)
+    assert framing.which_limit(False, 11.9 * gb, None, 12 * gb, 4 * gb) == ("windows", True)
+    # no signal and no size: the best guess, the limit with less room left
+    assert framing.which_limit(None, 11.8 * gb, None, 12 * gb, 4 * gb) == ("cap", False)
+    assert framing.which_limit(None, 8 * gb, None, 12 * gb, 0.3 * gb) == ("windows", False)
+
+
+def test_probably_message_keeps_the_numbers():
+    info = {"limit": "windows", "certain": False, "peak_gb": 8.0, "lowest_free_gb": 0.3, "cap_gb": 12.0,
+            "request_mb": None, "users": {"caster": [["app", 0.5]], "others": [["chrome", 2.0]]}}
+    text = framing.memory_message(info)
+    assert text.split("\n")[0] == "Out of memory during the cutout: probably Windows ran low on memory."
+    assert "The remover used 8.0 of its 12.0 GB; Windows had 0.3 GB free at the lowest." in text
+    assert "other programs were using most of the memory" in text
+    assert "Using the most memory: chrome 2.0 GB. Caster: app 0.5 GB." in text
+
+
+def test_memory_users_names_caster_roles_apart_from_other_programs():
+    users = framing.memory_users({os.getpid(): "app"}, remover_peak_b=3 * 2**30)
+    roles = dict(users["caster"])
+    assert roles["background remover"] == 3.0 and "app" in roles
+    assert len(users["others"]) <= framing.TOP_PROGRAMS
+    assert all(not name.lower().endswith(".exe") for name, _ in users["others"])
 
 
 def test_child_that_hangs_is_stopped(tmp_path, monkeypatch):
@@ -140,7 +195,7 @@ def test_concept_takes_are_checked_with_u2net(fake_rembg, tmp_path):
 def test_cutout_review_uses_the_cast_remover(monkeypatch, make_service):
     """The service's own cutout step (cutout review, extra views) uses framing.cast_cutout when no stand-in is set."""
     seen = []
-    monkeypatch.setattr(framing, "cast_cutout", lambda img: seen.append("cast") or img.convert("RGBA"))
+    monkeypatch.setattr(framing, "cast_cutout", lambda img, **kw: seen.append("cast") or img.convert("RGBA"))
     svc = make_service()
     svc._cutter = None
     svc._cut(Image.new("RGB", (8, 8), "white"))

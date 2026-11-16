@@ -1,5 +1,6 @@
 """Fake engines: no GPU, no models. Used by the tests and for GUI development (python -m caster --fake)."""
 import json
+import os
 import shutil
 import time
 from pathlib import Path
@@ -39,17 +40,36 @@ class FakeConceptEngine(Engine):
         return {"takes": takes, "model": {"name": "fake"}}
 
 
+def fake_memory_error(limit: str = "windows"):
+    """A framing.CutoutMemoryError with made-up numbers: Windows ran low with the 3D models loaded, or the cap was hit."""
+    from ..framing import CutoutMemoryError, memory_message
+    windows = limit == "windows"
+    info = {"kind": "cutout_memory", "limit": limit, "certain": True, "peak_gb": 8.1 if windows else 11.9,
+            "lowest_free_gb": 0.4 if windows else 6.2, "cap_gb": 12.0, "request_mb": 822, "cap_signal": not windows,
+            "detail": "fake: Failed to allocate memory for requested buffer of size 822083584",
+            "users": {"caster": [["3D models", 18.7], ["background remover", 8.1 if windows else 11.9], ["app", 0.6]],
+                      "others": [["chrome", 2.1], ["obs64", 1.8], ["Discord", 0.9]]}}
+    return CutoutMemoryError(memory_message(info), info)
+
+
 class FakeCastEngine(Engine):
     family = "cast"
 
-    def __init__(self, delay: float = 0.0, crash: bool = False):
+    def __init__(self, delay: float = 0.0, crash: bool = False, oom: str = None, oom_match: str = "oom"):
+        """`oom` ("windows" or "cap"): the shape step's own cutout runs out of memory for every run whose folder name
+        contains `oom_match`. --fake reads it from CASTER_FAKE_OOM, to see the out-of-memory screens without a GPU."""
         super().__init__()
         self.delay = delay
         self.crash = crash
+        self.oom = oom if oom is not None else os.environ.get("CASTER_FAKE_OOM") or None
+        self.oom_match = oom_match
 
     def run(self, params, ctx):
         if self.crash:
             raise RuntimeError("fake engine crash")
+        if (self.oom and params.get("step") == "shape" and not params.get("cutout_ready")
+                and self.oom_match in Path(params["run_dir"]).name):
+            raise fake_memory_error(self.oom)
         step = params.get("step")
         if step == "shape":
             return self._shape(params, ctx)

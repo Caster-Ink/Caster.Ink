@@ -122,6 +122,11 @@ body.desktop:has(.overlay:not(.hidden)) .topbar-right > * { pointer-events: none
 .tag-warn { color: var(--warn); border-color: rgba(232, 184, 74, .4); }
 .tag-bad { color: var(--bad); border-color: rgba(226, 103, 90, .4); }
 .tag-busy { color: var(--accent-2); border-color: rgba(224, 138, 60, .45); }
+.tag-safe { color: var(--info); border-color: rgba(122, 167, 224, .45); }
+.run-tags { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+#run-error-actions { flex-wrap: wrap; }
+#run-report, #run-invite { flex-basis: 100%; text-align: left; overflow-wrap: anywhere; }
+#views-error { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
 
 /* ---------- banner ---------- */
 .banner {

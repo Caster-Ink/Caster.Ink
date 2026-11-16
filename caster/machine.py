@@ -26,6 +26,11 @@ VERSION = 1
 
 PATH_KEYS = ("library_dir", "models_dir", "comfy_dir", "comfy_python", "comfy_models_dir", "comfy_model_paths_file")
 OPTIONAL_KEYS = ("comfy_model_paths_file",)  # may be "" = not used
+# Memory (Settings page, 2026-11-16): Safe mode keeps a cast's cutout apart from the loaded 3D models (service.py).
+# safe_mode_always: every cast uses it from the start. auto_safe_retry: which casts retry in Safe mode by themselves
+# after running out of memory: "batches" (made by Add batch) or "all" (batches and single casts).
+MEMORY_DEFAULTS = {"safe_mode_always": False, "auto_safe_retry": "batches"}
+AUTO_SAFE_RETRY = ("batches", "all")
 
 _ROOT = Path(__file__).resolve().parents[1]  # the app folder (config.ROOT; not imported to keep this module standalone)
 _lock = threading.Lock()
@@ -44,8 +49,18 @@ def settings_file() -> Path:
 
 
 def blank() -> dict:
-    """What the first launch writes: every path at its default."""
-    return {"version": VERSION, **{k: DEFAULT for k in PATH_KEYS}}
+    """What the first launch writes: every path at its default, and the memory settings at theirs."""
+    return {"version": VERSION, **{k: DEFAULT for k in PATH_KEYS}, **MEMORY_DEFAULTS}
+
+
+def _clean_memory(key, value):
+    """A memory setting's value, checked. Raises ValueError for a wrong one."""
+    if key == "safe_mode_always":
+        if not isinstance(value, bool):
+            raise ValueError("safe_mode_always must be true or false")
+    elif value not in AUTO_SAFE_RETRY:
+        raise ValueError(f"auto_safe_retry must be one of: {', '.join(AUTO_SAFE_RETRY)}")
+    return value
 
 
 def load() -> dict:
@@ -65,7 +80,17 @@ def load() -> dict:
         if value == "" and key not in OPTIONAL_KEYS:
             continue
         data[key] = value
+    for key in MEMORY_DEFAULTS:
+        try:
+            data[key] = _clean_memory(key, raw[key])
+        except (KeyError, ValueError):
+            pass  # missing or broken: the default stays
     return data
+
+
+def memory_settings() -> dict:
+    data = load()
+    return {k: data[k] for k in MEMORY_DEFAULTS}
 
 
 def ensure_file() -> bool:
@@ -81,13 +106,17 @@ def ensure_file() -> bool:
 
 
 def save(**changes) -> dict:
-    """Store new values (a full path, "default", or "" where allowed) and return everything stored."""
-    unknown = set(changes) - set(PATH_KEYS)
+    """Store new values (a full path, "default", or "" where allowed; a memory setting's own value) and return
+    everything stored."""
+    unknown = set(changes) - set(PATH_KEYS) - set(MEMORY_DEFAULTS)
     if unknown:
         raise ValueError(f"unknown machine setting: {', '.join(sorted(unknown))}")
     with _lock:
         data = load()
         for key, value in changes.items():
+            if key in MEMORY_DEFAULTS:
+                data[key] = _clean_memory(key, value)
+                continue
             value = (value or "").strip() if isinstance(value, str) else value
             if value is None or (value == "" and key not in OPTIONAL_KEYS):
                 value = DEFAULT
