@@ -10,7 +10,7 @@
 #   after:     a timing condition in plain words
 #   source:    the project note the item came from
 # tests/test_roadmap.py checks this file.
-updated: 2026-11-15
+updated: 2026-11-16
 
 areas: [app, ui, website, release, linux]
 
@@ -54,10 +54,26 @@ phases:
           fail until that is ported, not just Extra views. The cap needs a Linux equivalent (a cgroup memory limit or
           RLIMIT_AS; not tested), and tests/test_remover_choice.py uses a real job object. One cutout used 8.5 GB of
           RAM, a minimum for test machines.
+          Done 2026-11-16 (the process and memory layer; tested in a Docker Linux container with fake engines only,
+          nothing on a real Linux desktop yet): child processes run in a process group with a watcher process that
+          kills the group when Caster dies (caster/procs_linux.py, caster/_group_watch.py); the 12 GB cutout cap is
+          a per-process limit (RLIMIT_DATA); free memory follows the overcommit mode; a remover killed while the
+          kernel's out-of-memory kill count rose is reported as "probably Linux ran low"; the program list uses RSS;
+          folders, files and links open through xdg-open (caster/desktop.py); settings live in
+          ~/.config/Caster.Ink; ComfyUI is never guessed on Linux. The Windows code moved unchanged to
+          caster/procs_windows.py. Linux tests: tests\linux\run.ps1.
+          Not done: the window (caster/app.py), packaging, building the Hunyuan extensions, the GPU busy threshold.
+          Tester checks, from a terminal: T1 nvidia-smi output on the idle desktop (decides the GPU busy threshold);
+          T2 one real cutout, its peak against the 12 GB cap (needs about 10 GB of free RAM, CPU only; the Linux
+          figure is unknown); T3 cat /proc/sys/vm/overcommit_memory. Once the app runs on Linux: T4 hard-kill Caster
+          while ComfyUI runs, ComfyUI and its children must be gone; T5 Open folder, Open log and the Discord link
+          open on her desktop; T6 if a real out-of-memory happens, send the message and the report (not to be
+          provoked).
         open_questions:
           - Window on Linux, the custom top bar or the desktop's own title bar?
           - GTK or Qt?
           - Install from source, or AppImage/Flatpak?
+          - "GPU busy check on Linux: the 150 MiB threshold may trip on every cast when the NVIDIA card draws the desktop (no measurement yet; waits on tester check T1)."
 
   - id: before-launch
     name: Before launch

@@ -507,6 +507,12 @@ def test_worker_closes_the_engine_on_every_way_out():
 
 
 def _alive(pid):
+    if sys.platform != "win32":
+        import psutil
+        try:  # a killed process stays listed as a zombie until its parent collects it: that counts as dead
+            return psutil.Process(pid).status() != psutil.STATUS_ZOMBIE
+        except psutil.NoSuchProcess:
+            return False
     k = ctypes.windll.kernel32
     h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
     if not h:

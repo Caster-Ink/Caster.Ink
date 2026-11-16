@@ -115,9 +115,9 @@ def create_app(service, ui_dir: Path = None, fake: bool = False) -> FastAPI:
 
     @app.post("/api/runs/{run_id}/open-folder")
     def open_folder(run_id: str):
-        import os
+        from . import desktop
         path = call(service.lib.dir, run_id)
-        os.startfile(path)  # opens Windows Explorer
+        call(desktop.open_path, path)  # opens Windows Explorer (on Linux: the file manager, through xdg-open)
         return {"opened": str(path)}
 
     def call(fn, *args, **kwargs):

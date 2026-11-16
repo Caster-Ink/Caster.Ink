@@ -3,6 +3,7 @@ Safe-mode retry, the failure report, and Safe mode itself (the cutout never runs
 CPU only: fake engines in a thread-mode worker; out-of-memory errors are made up (engines.fake.fake_memory_error)."""
 import io
 import shutil
+import sys
 import threading
 
 import pytest
@@ -15,6 +16,10 @@ from caster.framing import ALWAYS_SAFE_HINT, REPORT_INVITE
 from caster.service import Service
 from caster.worker import WorkerClient
 from conftest import wait_for
+
+# The made-up errors name the system the tests run on: "Windows" on Windows (the texts below are then exactly the
+# ones written here before the Linux work, 2026-11-16), "Linux" on Linux.
+SYSTEM = "Windows" if sys.platform == "win32" else "Linux"
 
 
 def png(size=(96, 96)):
@@ -161,7 +166,7 @@ def test_single_cast_out_of_memory_stops_with_both_buttons(make):
     until(svc, rid, "failed")
     r = svc.lib.read(rid)
     first, *rest = r["error"].split("\n")
-    assert first == "Out of memory during the cutout: Windows ran low on memory."
+    assert first == f"Out of memory during the cutout: {SYSTEM} ran low on memory."
     assert "3D models were loaded at the same time (18.7 GB)" in r["error"]
     assert "chrome 2.1 GB, obs64 1.8 GB, Discord 0.9 GB" in r["error"]
     assert ALWAYS_SAFE_HINT.strip() in r["error"]
@@ -243,7 +248,7 @@ def test_batch_cast_retries_in_safe_mode_by_itself(make):
     until(svc, rid, "done")
     r = svc.lib.read(rid)
     assert r["safe_mode"]["why"] == "auto_retry"
-    assert r["safe_note"].startswith("Ran into \u201cOut of memory during the cutout: Windows ran low on memory.\u201d")
+    assert r["safe_note"].startswith(f"Ran into \u201cOut of memory during the cutout: {SYSTEM} ran low on memory.\u201d")
     assert "retried in safe mode by itself at" in r["safe_note"]
     notices = svc.status()["notices"]
     assert [n["run_id"] for n in notices] == [rid]
@@ -306,7 +311,7 @@ def test_uploaded_view_out_of_memory_stays_on_the_views_panel(make):
     rid = upload(svc)
     svc.lib.update(rid, state="waiting_views")
     svc._cutter = lambda img: (_ for _ in ()).throw(fake_memory_error("windows"))
-    with pytest.raises(ValueError, match="Windows ran low"):
+    with pytest.raises(ValueError, match=f"{SYSTEM} ran low"):
         svc.upload_view(rid, "back", png())
     assert svc.lib.read(rid)["views_error"].startswith("Out of memory during the cutout")
     svc.dismiss_views_error(rid)

@@ -20,6 +20,8 @@ isn't invented from the front alone.
 This is a personal project, built and tested on one machine. Read this list before installing.
 
 - **Windows only.** The app uses Windows APIs for its window, dialogs and process handling. Tested on Windows 11.
+  A Linux version is being worked on and does not run yet: so far only the process and memory handling has a Linux
+  version, tested in a Docker container with fake engines (see Tests), not on a real Linux desktop.
 - **NVIDIA GPU with 6 GB of video memory or more.** Developed on an RTX 2060 (6 GB, laptop). A cast takes about
   4 minutes there and peaks at about 5.8 GB of video memory. Other GPUs have not been tested.
 - **Memory for a cast.** Measured on the development machine (32 GB of RAM, one image): the 3D models used about
@@ -104,7 +106,8 @@ Other ways to start it:
 ## Settings
 
 The gear button at the top right opens Settings. They are saved on this computer in
-`%APPDATA%\Caster.Ink\settings.json`, which Caster.Ink creates the first time it starts.
+`%APPDATA%\Caster.Ink\settings.json`, which Caster.Ink creates the first time it starts. (The Linux code uses
+`~/.config/Caster.Ink/settings.json`, or `$XDG_CONFIG_HOME/Caster.Ink/` when that variable is set.)
 
 - **Library folder.** Where your casts are kept. By default it's `library\` in the project folder. Choosing
   another folder doesn't move or copy anything: Caster.Ink starts using that folder, and an empty one is fine.
@@ -144,6 +147,16 @@ The ComfyUI section in Settings says what's missing. On the development machine 
 ```
 
 The tests use fake engines: no GPU or models needed. They never touch your real library or settings file.
+
+The same tests on Linux, in a Docker container (Docker Desktop must be running; the first run builds an image
+that takes about 1.6 GB of disk space):
+
+```powershell
+powershell -File tests\linux\run.ps1
+```
+
+The project folder is mounted read-only and the container is limited to 3 GB of memory. It leaves out the tests
+that need torch or the model files.
 
 ## Website
 

@@ -41,9 +41,12 @@ class FakeConceptEngine(Engine):
 
 
 def fake_memory_error(limit: str = "windows"):
-    """A framing.CutoutMemoryError with made-up numbers: Windows ran low with the 3D models loaded, or the cap was hit."""
-    from ..framing import CutoutMemoryError, memory_message
-    windows = limit == "windows"
+    """A framing.CutoutMemoryError with made-up numbers: Windows ran low with the 3D models loaded, or the cap was hit.
+    Any `limit` other than "cap" means "the system ran low"; what is stored is the running system's own value
+    ("windows" on Windows, "linux" on Linux)."""
+    from ..framing import SYSTEM_LIMIT, CutoutMemoryError, memory_message
+    windows = limit != "cap"
+    limit = SYSTEM_LIMIT if windows else "cap"
     info = {"kind": "cutout_memory", "limit": limit, "certain": True, "peak_gb": 8.1 if windows else 11.9,
             "lowest_free_gb": 0.4 if windows else 6.2, "cap_gb": 12.0, "request_mb": 822, "cap_signal": not windows,
             "detail": "fake: Failed to allocate memory for requested buffer of size 822083584",

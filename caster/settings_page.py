@@ -4,11 +4,10 @@ Library folder: applies at once (Service.switch_library), refused while jobs are
 Models folder: saved, applies at the next start (HF_HOME is set once per process, see config.setup_env).
 ComfyUI: saved, applies to the next Extra views or Solid windows job (config.comfy_paths reads the file each time).
 """
-import os
 import uuid
 from pathlib import Path
 
-from . import config, machine
+from . import config, desktop, machine
 
 # What the models folder should hold. Hugging Face models download on first use with CASTER_ONLINE=1; the two
 # background removers (u2net/) are downloaded by rembg on first use (see framing.py).
@@ -110,7 +109,8 @@ def apply(service, changes: dict) -> dict:
 
 
 def open_path(service, what: str) -> str:
-    """Open the library folder in use, the log file or the settings file's folder in Windows."""
+    """Open the library folder in use, the log file or the settings file's folder in Windows (on Linux: through
+    xdg-open)."""
     if what == "library":
         path = service.lib.root
     elif what == "log":
@@ -121,5 +121,5 @@ def open_path(service, what: str) -> str:
         raise ValueError(f"nothing to open called {what}")
     if not Path(path).exists():
         raise ValueError(f"{path} doesn't exist yet")
-    os.startfile(path)  # Explorer for a folder, the default app for a file
+    desktop.open_path(path)  # Explorer (on Linux: the file manager) for a folder, the default app for a file
     return str(path)
