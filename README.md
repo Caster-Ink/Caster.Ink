@@ -22,6 +22,9 @@ This is a personal project, built and tested on one machine. Read this list befo
 - **Windows only.** The app uses Windows APIs for its window, dialogs and process handling. Tested on Windows 11.
 - **NVIDIA GPU with 6 GB of video memory or more.** Developed on an RTX 2060 (6 GB, laptop). A cast takes about
   4 minutes there and peaks at about 5.8 GB of video memory. Other GPUs have not been tested.
+- **Memory for a cast.** Measured on the development machine (32 GB of RAM, one image): the 3D models used about
+  18-22 GB, and removing the background about 8.6 GB more when both ran at once. This is one measurement, not a
+  tested minimum. Safe mode in Settings keeps the two apart.
 - **Python 3.10** exactly, and [uv](https://docs.astral.sh/uv/) to install the packages.
 - **About 37 GB of disk space** for the model weights, plus room for your library.
 - **Visual Studio 2022 Build Tools (C++)** and the **CUDA Toolkit 12.4**, to build two small Hunyuan3D extensions.
@@ -86,6 +89,9 @@ done, and start it normally from then on. (A complete download on a fresh machin
 Use `pythonw.exe` instead of `python.exe` to start it without a console window. The log then goes to
 `logs\caster.log`.
 
+If a cast in safe mode still runs out of memory, Caster.Ink writes a report to `logs\reports\`. The error message
+says where to send it.
+
 Other ways to start it:
 
 | Command | What it does |
@@ -106,6 +112,10 @@ The gear button at the top right opens Settings. They are saved on this computer
 - **Models folder.** Where the model weights are. A change takes effect the next time you start Caster.Ink.
 - **ComfyUI.** Its folder, its Python, its models folder and, for Comfy Desktop, its model-paths file. With
   everything left on "Default", Caster.Ink looks for a single Comfy Desktop install.
+- **Memory.** *Always cast in safe mode* (off by default) makes each cast's cutout only while the 3D models are out
+  of memory. When they are loaded, they are unloaded first and loaded again for the shape, which can take about
+  40-104 s longer. *Retry in safe mode by itself* chooses which casts retry that way after running out of memory
+  during the cutout: batches only (the default), or batches and single casts.
 
 A library or models folder left on "Default" follows the project folder, so it still works if you move the
 project. ComfyUI on "Default" is looked up again each time.
