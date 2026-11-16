@@ -1,0 +1,14 @@
+---
+// One News post (a Markdown file in src/pages/news/ with `layout: ../../layouts/Post.astro`).
+import Base from "./Base.astro";
+const { frontmatter } = Astro.props;
+// A date like 2026-11-15 arrives as a Date or as "2026-11-15T00:00:00.000Z"; show the day only.
+const day = (d: unknown) => (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10);
+---
+<Base title={frontmatter.title} description={frontmatter.summary}>
+  <article class="wrap hero">
+    <p class="post-date"><a href="/news/">News</a> · {day(frontmatter.date)}</p>
+    <h1>{frontmatter.title}</h1>
+    <slot />
+  </article>
+</Base>

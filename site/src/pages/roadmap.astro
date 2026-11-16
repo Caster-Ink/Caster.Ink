@@ -1,0 +1,88 @@
+---
+// The roadmap, read from docs/roadmap.yaml (the main copy) when the site is built.
+// Top: the whole roadmap as a side-scrolling graphic. Below: every item in full detail.
+// Not shown: each item's "source" (names of internal project notes).
+import fs from "node:fs";
+import path from "node:path";
+import { parse } from "yaml";
+import Base from "../layouts/Base.astro";
+
+// docs/roadmap.yaml is in the repository, one level above site/. Astro may run from either folder, so look upward.
+function findRoadmap(dir: string): string {
+  for (let d = dir; ; d = path.dirname(d)) {
+    const f = path.join(d, "docs", "roadmap.yaml");
+    if (fs.existsSync(f)) return f;
+    if (path.dirname(d) === d) throw new Error("docs/roadmap.yaml not found above " + dir);
+  }
+}
+const data = parse(fs.readFileSync(findRoadmap(process.cwd()), "utf8"));
+const order = ["done", "now", "before-launch", "launch", "after-launch", "parked"];  // left to right
+const phases = order.map((id) => data.phases.find((p: any) => p.id === id)).filter(Boolean);
+const titles = new Map(phases.flatMap((p: any) => (p.items || []).map((i: any) => [i.id, i.title])));
+const STATUS: Record<string, string> = { open: "Planned", "in-progress": "In progress", waiting: "Waiting", done: "Done" };
+const STATUS_TAG: Record<string, string> = { open: "tag-info", "in-progress": "tag-accent", waiting: "tag-warn", done: "tag-ok" };
+const AREA: Record<string, string> = { app: "App", ui: "Interface", website: "Website", release: "Release", linux: "Linux" };
+const NEEDS: Record<string, string> = { "gpu-ok": "a GPU run", "hand-test": "a hand test", decision: "a decision", "download-ok": "a download test" };
+const phaseClass = (id: string) => (id === "done" ? "is-past" : id === "now" ? "is-current" : "");
+---
+<Base title="Roadmap" description="Where Caster.Ink is going: done, now, before launch, after launch.">
+  <section class="wrap hero">
+    <h1>Roadmap</h1>
+    <p class="lead">Everything that's done, being worked on, and planned. Updated {data.updated}.</p>
+
+    <div class="road-scroll" tabindex="0" aria-label="Roadmap overview, scrolls sideways">
+      <div class="road">
+        {phases.map((p: any) => (
+          <div class={`road-phase ${phaseClass(p.id)}`}>
+            <h3>{p.name}</h3>
+            <span class="count">{(p.items || []).length} item{(p.items || []).length === 1 ? "" : "s"}</span>
+            <div class="road-line"><span class="milestone"></span></div>
+            <div class="pins">
+              {(p.items || []).map((i: any) => (
+                <a class={`pin s-${i.status}`} href={`#${i.id}`} title={STATUS[i.status]}>{i.title}</a>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+    <div class="road-legend">
+      <span class="l-done">Done</span><span class="l-in-progress">In progress</span>
+      <span class="l-waiting">Waiting</span><span class="l-open">Planned</span>
+    </div>
+    <p class="road-hint">Scroll sideways to see every phase. Click an item for its details below.</p>
+  </section>
+
+  <section class="wrap">
+    {phases.map((p: any) => (
+      <div class="rm-phase">
+        <h2 id={`phase-${p.id}`}>{p.name}</h2>
+        {(p.items || []).length === 0 && <p class="muted">Nothing here yet.</p>}
+        {(p.items || []).map((i: any) => (
+          <article class="rm-item" id={i.id}>
+            <h3>{i.title}</h3>
+            <div class="rm-meta">
+              <span class={`tag ${STATUS_TAG[i.status] || ""}`}>{STATUS[i.status] || i.status}{i.done ? ` · ${i.done}` : ""}</span>
+              <span class="tag">{AREA[i.area] || i.area}</span>
+              {(i.needs || []).length > 0 && i.status !== "done" &&
+                <span class="tag tag-warn">Waits on {(i.needs || []).map((n: string) => NEEDS[n] || n).join(", ")}</span>}
+            </div>
+            {i.notes && <p>{i.notes}</p>}
+            {i.after && <p><strong>When:</strong> {i.after}</p>}
+            {(i.open_questions || []).length > 0 && (
+              <div class="rm-sub">Open questions:
+                <ul>{i.open_questions.map((q: string) => <li>{q}</li>)}</ul>
+              </div>
+            )}
+            {(i.depends_on || []).length > 0 && (
+              <p class="rm-sub">Comes after: {i.depends_on.map((d: string, n: number) => <>{n > 0 && ", "}<a href={`#${d}`}>{titles.get(d) || d}</a></>)}</p>
+            )}
+            {(i.links || []).length > 0 && (
+              <p class="rm-sub">Related: {i.links.map((d: string, n: number) => <>{n > 0 && ", "}<a href={`#${d}`}>{titles.get(d) || d}</a></>)}</p>
+            )}
+          </article>
+        ))}
+      </div>
+    ))}
+  </section>
+</Base>

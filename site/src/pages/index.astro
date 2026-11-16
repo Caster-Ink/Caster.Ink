@@ -1,16 +1,134 @@
 ---
-// Placeholder for W1 only: the real Home page (demo frame, ticker, FAQ) is W4.
+import Base from "../layouts/Base.astro";
+import region from "../data/region.json";
+import { SITE } from "../config.mjs";
+
+const faq = [
+  { q: "Is it really free?",
+    a: `Yes. Caster.Ink is free and open source under the GNU GPL v3.0 or later. On the <a href="/download/">Download</a> page you can pay what you want to support it, or click "No thanks, just download".` },
+  { q: "What do I need to run it?",
+    a: `Windows and an NVIDIA graphics card with at least 6 GB of video memory, plus about 37 GB of disk space for the models. It's developed on an RTX 2060 (6 GB, laptop); other graphics cards haven't been tested yet. For now you install it from source; the <a href="/download/">Download</a> page lists every step.` },
+  { q: "Does anything leave my computer?",
+    a: "No. There's no account and no cloud: your prompts, images and models stay on your computer. Caster.Ink only goes online when you let it download the models it needs." },
+  { q: "How long does it take?",
+    a: "On the RTX 2060 laptop it's developed on: about a minute for four concept images, and about 4 minutes to turn one into a textured 3D model. Extra views (back and side views for a better back side) add about half an hour." },
+  { q: "Is the demo on this page real?",
+    a: "It's real Caster.Ink, running on recordings of real runs from that laptop. The waits are shortened, and nothing runs on your computer: the demo only plays back what was recorded." },
+  { q: "Can I use it in the EU, the UK or South Korea?",
+    a: "Caster.Ink's own code, yes. But the Hunyuan3D models it uses to build shapes and textures are licensed by Tencent everywhere except the EU, the UK and South Korea, so using them there, or using models made with them there, isn't covered by their licence. That's also why the demo's models are hidden in those regions." },
+  { q: "Is there a usage limit?",
+    a: "No. Hunyuan3D's licence only asks companies whose products had more than 1 million monthly users in December 2024 to get a separate licence from Tencent. For everyone else, the Community License applies as written." },
+  { q: "Can I use what I make?",
+    a: `The models you make are yours to use, within the rules of the model licences (Hunyuan3D's Community License and the CreativeML Open RAIL++-M licence of the concept models). They're linked on the <a href="/download/#licences">Download</a> page; read them before you share or sell anything.` },
+  { q: "Mac or Linux?",
+    a: `Windows only for now. A Linux version is on the <a href="/roadmap/">roadmap</a>, with a tester lined up.` },
+  { q: "What do supporters get?",
+    a: `Their name on the <a href="/supporters/">Supporters</a> page and in the list on this page (only if they want), a supporter role on Discord, the dev log (also on Discord), and pre-release builds through a licence key. More on the <a href="/support/">Support</a> page.` },
+];
 ---
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Caster.Ink</title>
-  </head>
-  <body style="background:#14161a;color:#e9e6e1;font-family:system-ui,sans-serif;padding:40px">
-    <h1>Caster.Ink</h1>
-    <p>Placeholder page for the demo prototype (W1).</p>
-    <p><a href="/demo/" style="color:#f0a75e">Open the full demo</a></p>
-  </body>
-</html>
+<Base>
+  <section class="hero wrap">
+    <h1>Turn a few words into a 3D model.</h1>
+    <p class="lead">Caster.Ink draws concept images from your description, then builds a textured 3D model from the one you
+      pick. It runs on your own Windows computer: no account, no cloud, no upload. Free and open source.</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/download/">Download</a>
+      <a class="btn" href="#how">How it works</a>
+    </div>
+
+    <div class="app-window" aria-label="Caster.Ink demo">
+      <div class="app-bar"><img src="/caster-ink-logo.png" alt="" />Caster.Ink<span class="muted small">· demo</span>
+        <span class="dots"><span></span><span></span><span></span></span></div>
+      <div class="app-body" id="demo-body">
+        <div class="still hidden" id="demo-still">
+          <img data-src="/img/still-barrel.png" alt="A weathered oak barrel made with Caster.Ink" />
+          <img data-src="/img/still-car.png" alt="A vintage sports car made with Caster.Ink" />
+          <img data-src="/img/still-hammer.png" alt="A hand-painted dwarven war hammer made with Caster.Ink" />
+        </div>
+        <div class="try">
+          <div id="demo-checking" class="muted">Loading…</div>
+          <div id="demo-ready" class="hidden">
+            <button class="btn btn-primary" id="demo-try" type="button">Try it</button>
+            <p class="muted small">Everything in the demo is pre-made. Nothing runs on your computer.</p>
+          </div>
+          <p id="demo-region" class="region-note hidden">{region.note}</p>
+        </div>
+      </div>
+    </div>
+    <div class="demo-under">
+      <span>Recorded on an RTX 2060 (6 GB) laptop. Waits are shortened; each shows how long it really took.</span>
+      <a id="demo-full" class="hidden" href="/demo/">Open the full demo</a>
+    </div>
+
+    <div class="ticker hidden" id="ticker" aria-label="Recent supporters">
+      <span class="ticker-label">Supporters</span>
+      <div class="ticker-track"><div class="ticker-run" id="ticker-run"></div></div>
+      <button class="ticker-btn" id="ticker-pause" type="button" aria-pressed="false">Pause</button>
+      <a class="small" href="/supporters/">All</a>
+    </div>
+  </section>
+
+  <section class="wrap" id="how">
+    <h2>How it works</h2>
+    <div class="grid-3 steps">
+      <div class="panel"><h3>1. Concepts</h3><p class="muted">Describe the object and pick a style (Freeform, Realistic,
+        Hand-painted, Toon, Low poly and more). Caster.Ink draws four concept images and flags any where the object runs
+        off the edge.</p></div>
+      <div class="panel"><h3>2. Cast</h3><p class="muted">Pick a concept, or drop in your own image. The background is
+        removed, the 3D shape is built, loose pieces are cleaned up, and the texture is painted on. Optional stops let you
+        touch up the cutout or choose which pieces to keep.</p></div>
+      <div class="panel"><h3>3. Library</h3><p class="muted">Every model is kept with its prompt, seed and settings.
+        Export GLB, OBJ or STL at the height you want, check it for 3D printing, or edit the shape in Blender and bring it
+        back to be repainted.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap faq" id="faq">
+    <h2>Questions</h2>
+    {faq.map((f) => <details><summary>{f.q}</summary><p set:html={f.a} /></details>)}
+  </section>
+
+  <script is:inline define:vars={{ region, supportersUrl: SITE.supportersUrl }}>
+    // Region check: the demo's models (made with Hunyuan3D) are only shown when the hosting server says the
+    // visitor's country is allowed. Unknown or failed lookup: hidden.
+    async function regionAllowed() {
+      try {
+        const r = await fetch(region.geoUrl, { cache: "no-store" });
+        if (!r.ok) return false;
+        const cc = String((await r.json()).country || "").toUpperCase();
+        return /^[A-Z]{2}$/.test(cc) && !region.restricted.includes(cc);
+      } catch { return false; }
+    }
+    const $ = (id) => document.getElementById(id);
+    regionAllowed().then((ok) => {
+      $("demo-checking").classList.add("hidden");
+      if (!ok) { $("demo-region").classList.remove("hidden"); return; }
+      for (const img of $("demo-still").querySelectorAll("img")) img.src = img.dataset.src;
+      $("demo-still").classList.remove("hidden");
+      $("demo-ready").classList.remove("hidden");
+      $("demo-full").classList.remove("hidden");
+    });
+    $("demo-try").addEventListener("click", () => {
+      // Nothing heavy loads until here: the demo page, its model viewer and recordings.
+      const frame = document.createElement("iframe");
+      frame.src = "/demo/";
+      frame.title = "Caster.Ink demo";
+      frame.allow = "fullscreen";
+      $("demo-body").replaceChildren(frame);
+    });
+
+    // Supporters ticker: names from the names file on the server, shown only if there are any.
+    fetch(supportersUrl, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((data) => {
+      const names = (data && Array.isArray(data.supporters) ? data.supporters : []).map((s) => String(s.name || "").trim()).filter(Boolean);
+      if (!names.length) return;
+      const run = $("ticker-run");
+      for (const n of names.slice(0, 40)) { const span = document.createElement("span"); span.textContent = n; run.append(span); }
+      $("ticker").classList.remove("hidden");
+      $("ticker-pause").addEventListener("click", (e) => {
+        const paused = $("ticker").classList.toggle("paused");
+        e.currentTarget.textContent = paused ? "Play" : "Pause";
+        e.currentTarget.setAttribute("aria-pressed", String(paused));
+      });
+    }).catch(() => {});
+  </script>
+</Base>

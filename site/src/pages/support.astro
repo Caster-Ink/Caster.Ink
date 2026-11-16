@@ -1,0 +1,46 @@
+---
+import Base from "../layouts/Base.astro";
+import { SITE } from "../config.mjs";
+---
+<Base title="Support" description="Ways to support Caster.Ink, and what supporters get.">
+  <section class="wrap hero">
+    <h1>Support Caster.Ink</h1>
+    <p class="lead">Caster.Ink is free and stays free. If you'd like to help it grow, here's how.</p>
+  </section>
+
+  <section class="wrap">
+    <div class="grid-3">
+      <div class="panel">
+        <h3 style="margin-top:0">Pay what you want</h3>
+        <p class="muted">On the <a href="/download/">Download</a> page, any amount you choose (suggested: $25).
+          Payments go through Stripe.</p>
+      </div>
+      <div class="panel">
+        <h3 style="margin-top:0">Report and suggest</h3>
+        <p class="muted">Found a bug or have an idea? Open an issue or a discussion on
+          <a href={SITE.repo}>GitHub</a>.</p>
+      </div>
+      <div class="panel">
+        <h3 style="margin-top:0">Show what you made</h3>
+        <p class="muted">{SITE.discordUrl
+          ? <>Share your models on <a href={SITE.discordUrl}>Discord</a>. A gallery of community models is planned.</>
+          : "A Discord server is coming, and later a gallery of models made by the community."}</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>What supporters get</h2>
+    <ul class="req">
+      <li><strong>Your name on the <a href="/supporters/">Supporters</a> page</strong> and in the list on the Home page,
+        if you want it there. You can add it on the thank-you page after paying; names are checked by hand before they
+        appear.</li>
+      <li><strong>A supporter role on Discord</strong>, once the server opens.</li>
+      <li><strong>The dev log</strong> on Discord: what's being worked on and why.</li>
+      <li><strong>Pre-release builds.</strong> The thank-you page after paying gives you a licence key. Enter it in
+        Caster.Ink's Settings and switch on pre-release updates to get new versions before they're released. (This comes
+        with the first release.)</li>
+    </ul>
+    <p class="muted small">Caster.Ink is under the GPL, so pre-release builds are yours to share too.</p>
+  </section>
+</Base>

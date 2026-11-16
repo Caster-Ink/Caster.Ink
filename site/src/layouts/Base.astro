@@ -1,0 +1,49 @@
+---
+// Every page except the demo: header with navigation, footer with the licence and privacy lines.
+// There is no "Demo" item in the navigation (the demo is on Home; /demo/ is reached from there).
+import "../styles/site.css";
+import { SITE } from "../config.mjs";
+
+interface Props { title?: string; description?: string; noindex?: boolean; }
+const { title, noindex = false, description = "Caster.Ink turns a short description or an image into a textured 3D model, on your own computer. Free and open source." } = Astro.props;
+const path = Astro.url.pathname.replace(/\/+$/, "") || "/";
+const nav = [
+  { href: "/", label: "Home" },
+  { href: "/download/", label: "Download" },
+  { href: "/roadmap/", label: "Roadmap" },
+  { href: "/news/", label: "News" },
+  { href: "/support/", label: "Support" },
+  { href: "/supporters/", label: "Supporters" },
+];
+const current = (href: string) => (href === "/" ? path === "/" : path.startsWith(href.replace(/\/$/, "")));
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title ? `${title} · Caster.Ink` : "Caster.Ink: words to 3D models, on your own computer"}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="icon" type="image/png" href="/caster-ink-logo.png" />
+    {SITE.umamiSrc && SITE.umamiWebsiteId && <script defer src={SITE.umamiSrc} data-website-id={SITE.umamiWebsiteId}></script>}
+  </head>
+  <body>
+    <header class="site-head">
+      <div class="wrap">
+        <a class="brand" href="/"><img src="/caster-ink-logo.png" alt="" width="28" height="28" />Caster.Ink</a>
+        <nav class="nav" aria-label="Site">
+          {nav.map((n) => <a href={n.href} aria-current={current(n.href) ? "page" : undefined}>{n.label}</a>)}
+        </nav>
+      </div>
+    </header>
+    <main><slot /></main>
+    <footer class="site-foot">
+      <div class="wrap">
+        <p>Caster.Ink is free software under the GNU GPL v3.0 or later. Source code on <a href={SITE.repo}>GitHub</a>.
+          The models it downloads come under their own licences, listed on the <a href="/download/#licences">Download</a> page.</p>
+        <p>This site sets no cookies and collects no personal data.{SITE.umamiSrc && " Visits are counted with self-hosted, cookie-free analytics (Umami)."}</p>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,88 @@
+---
+// Where Stripe sends a supporter after paying: /thanks/?session_id=<Stripe Checkout Session id>.
+// It asks the update service (on the hosting server, part of W6, not built yet) for the licence key that belongs to
+// that payment, and lets the supporter add an optional name for the supporters list.
+// Planned interface of the update service (to build in W6):
+//   GET  {updateServiceUrl}/v1/thanks?session_id=...  -> 200 { "key": "...", "name": "..." | null, "show_name": bool }
+//                                                        404 when the payment isn't known (yet) or isn't paid
+//   POST {updateServiceUrl}/v1/thanks  { "session_id", "name", "show_name" }  -> 200 { "ok": true }
+// The service checks the session with Stripe itself; this page never sees anything but the key and the name.
+import Base from "../layouts/Base.astro";
+import { SITE } from "../config.mjs";
+---
+<Base title="Thank you" description="Thank you for supporting Caster.Ink." noindex>
+  <section class="wrap hero">
+    <h1>Thank you!</h1>
+    <p class="lead">Your support helps Caster.Ink grow. Here's your licence key, and the download.</p>
+
+    <div class="panel paybox" id="key-box">
+      <h2 style="margin-top:0">Your licence key</h2>
+      <p id="key-state" class="muted">Looking up your payment…</p>
+      <p class="hidden" id="key-row"><code id="key" style="font-size:1.05rem"></code>
+        <button class="btn" id="key-copy" type="button" style="margin-left:8px">Copy</button></p>
+      <p class="muted small">Enter it in Caster.Ink's Settings and switch on pre-release updates to get new versions before
+        they're released. Keep it somewhere safe.</p>
+    </div>
+
+    <form class="panel paybox hidden" id="name-box" style="margin-top:16px">
+      <h2 style="margin-top:0">Supporters list <span class="muted small">(optional)</span></h2>
+      <label for="sup-name">Name for the list</label>
+      <input id="sup-name" type="text" maxlength="40" autocomplete="nickname" placeholder="How you'd like to be listed" />
+      <label class="check"><input id="sup-show" type="checkbox" /> Show this name on the Supporters page and in the list
+        on the Home page. Names are checked by hand before they appear.</label>
+      <div class="row"><button class="btn btn-primary" type="submit">Save</button><span id="name-state" class="muted small"></span></div>
+    </form>
+  </section>
+
+  <section class="wrap">
+    <h2>Download</h2>
+    <p>Caster.Ink installs from its source code for now. The <a href={`${SITE.repo}#install`}>README on GitHub</a> has
+      every step, and the <a href="/download/">Download</a> page has the short version.</p>
+  </section>
+
+  <script is:inline define:vars={{ service: SITE.updateServiceUrl }}>
+    const $ = (id) => document.getElementById(id);
+    const session = new URLSearchParams(location.search).get("session_id") || "";
+    const say = (text) => { $("key-state").textContent = text; };
+
+    async function load() {
+      if (!session) return say("This page is shown after a payment. If you paid but ended up here another way, contact us on GitHub with your Stripe receipt and we'll send your key.");
+      if (!service) return say("Licence keys aren't set up yet: they come with the first release. Thank you for paying early; your payment is recorded with Stripe.");
+      try {
+        const r = await fetch(`${service}/v1/thanks?session_id=${encodeURIComponent(session)}`, { cache: "no-store" });
+        if (r.status === 404) return say("Your payment isn't confirmed yet. This can take a minute: reload this page shortly.");
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const data = await r.json();
+        $("key").textContent = data.key;
+        $("key-row").classList.remove("hidden");
+        say("Here it is:");
+        $("sup-name").value = data.name || "";
+        $("sup-show").checked = Boolean(data.show_name);
+        $("name-box").classList.remove("hidden");
+      } catch (e) {
+        say(`Your key couldn't be loaded (${e.message}). Reload this page in a moment; your payment itself is safe with Stripe.`);
+      }
+    }
+
+    $("key-copy").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText($("key").textContent); $("key-copy").textContent = "Copied"; } catch { /* selection still works */ }
+    });
+
+    $("name-box").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("name-state").textContent = "Saving…";
+      try {
+        const r = await fetch(`${service}/v1/thanks`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session_id: session, name: $("sup-name").value.trim(), show_name: $("sup-show").checked }),
+        });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        $("name-state").textContent = "Saved. Thank you!";
+      } catch (err) {
+        $("name-state").textContent = `Couldn't save (${err.message}). Please try again.`;
+      }
+    });
+
+    load();
+  </script>
+</Base>

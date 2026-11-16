@@ -1,0 +1,24 @@
+---
+import Base from "../layouts/Base.astro";
+import { SITE } from "../config.mjs";
+---
+<Base title="Supporters" description="The people who support Caster.Ink.">
+  <section class="wrap hero">
+    <h1>Supporters</h1>
+    <p class="lead">Thank you to everyone who supports Caster.Ink. Names appear here only when their owners ask for it,
+      and each one is checked by hand first.</p>
+  </section>
+  <section class="wrap">
+    <ul class="names" id="names"></ul>
+    <p class="muted" id="names-empty">No names yet. <a href="/download/">Be the first</a>.</p>
+  </section>
+  <script is:inline define:vars={{ supportersUrl: SITE.supportersUrl }}>
+    fetch(supportersUrl, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((data) => {
+      const names = (data && Array.isArray(data.supporters) ? data.supporters : []).map((s) => String(s.name || "").trim()).filter(Boolean);
+      if (!names.length) return;
+      const list = document.getElementById("names");
+      for (const n of names) { const li = document.createElement("li"); li.textContent = n; list.append(li); }
+      document.getElementById("names-empty").classList.add("hidden");
+    }).catch(() => {});
+  </script>
+</Base>

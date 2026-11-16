@@ -1,0 +1,19 @@
+---
+import Base from "../../layouts/Base.astro";
+// Every Markdown post in this folder, newest first.
+// A date like 2026-11-15 arrives as a Date or as "2026-11-15T00:00:00.000Z"; show and sort by the day only.
+const day = (d: unknown) => (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10);
+const posts = Object.values(import.meta.glob("./*.md", { eager: true }))
+  .map((p: any) => ({ url: p.url, ...p.frontmatter, date: day(p.frontmatter.date) }))
+  .sort((a, b) => b.date.localeCompare(a.date));
+---
+<Base title="News" description="News and changes in Caster.Ink.">
+  <section class="wrap hero">
+    <h1>News</h1>
+    <ul class="post-list">
+      {posts.map((p) => (
+        <li><p class="post-date">{p.date}</p><a href={p.url}><strong>{p.title}</strong></a><p class="muted">{p.summary}</p></li>
+      ))}
+    </ul>
+  </section>
+</Base>
