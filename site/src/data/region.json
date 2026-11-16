@@ -1,0 +1,11 @@
+{
+  "_comment": "Where the demo's models (made with Hunyuan3D) are hidden. The Tencent Hunyuan 3D 2.0 Community License doesn't apply in the European Union, the United Kingdom or South Korea, and its section 5(c) forbids displaying or distributing outputs there (owner's decision, 2026-11-15). geoUrl is answered by the hosting server with {\"country\": \"<ISO 3166-1 alpha-2 code>\"}. If it can't be read, the models stay hidden. Read by the site pages and stamped into the demo by scripts/build-demo.mjs.",
+  "geoUrl": "/geo.json",
+  "restricted": [
+    "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE",
+    "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
+    "GB",
+    "KR"
+  ],
+  "note": "The 3D demo isn't available in your region yet, because of the licence of one of the models Caster.Ink uses. More region support is coming soon."
+}

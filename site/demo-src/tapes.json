@@ -1,8 +1,26 @@
 [
-  {
-    "id": "prompt-to-model",
-    "title": "Prompt to model",
-    "recording": "barrel-prompt-to-model",
-    "realTime": "concepts 1 min 21 s, cast 4 min 5 s on an RTX 2060 6 GB"
-  }
+  { "id": "prompt-to-model", "title": "Prompt to model", "recording": "w2/prompt3",
+    "realTime": "concepts 1 min 7 s, cast 4 min 13 s on an RTX 2060 6 GB", "modelTitle": "Oak barrel",
+    "hideRuns": ["20261113-152331-", "20261113-164329-"] },
+  { "id": "image-to-model", "title": "Image to model, with reviews", "recording": "w2/image2",
+    "realTime": "cast 4 min 26 s with the cutout and pieces reviews, on an RTX 2060 6 GB", "modelTitle": "Potted cactus",
+    "hideRuns": ["20261112-190243-", "20261112-192708-", "20261113-142708-", "20261113-152331-", "20261113-162436-", "20261113-164329-"] },
+  { "id": "extra-views", "title": "Extra views and Solid windows", "recording": "w2/views2",
+    "realTime": "evening out the light 6 min, 3 views about 18 min, shape and paint 6 min 18 s on an RTX 2060 6 GB",
+    "modelTitle": "Sports car",
+    "hideRuns": ["20261113-152331-", "20261113-164329-"] },
+  { "id": "batch", "title": "Batch queue", "recording": "w2/batch5",
+    "realTime": "concepts 35 s to 1 min 12 s per object, casts 3 to 5 min each on an RTX 2060 6 GB",
+    "modelTitle": "Hammer, well and chest",
+    "hideRuns": ["20261114-004128-"],
+    "cut": [{ "fromT": 437.0,
+              "through": "POST /api/jobs/8c952d0aa568/retry",
+              "clearError": "the background remover needed more than",
+              "fillDetail": "20261115-125030-a-treasure-chest-with-gold-trim",
+              "why": "the chest's first cast (started at tape 437 s) stopped (out of memory) and was retried; the demo shows only the attempt that worked" }] },
+  { "id": "blender", "title": "Blender round trip", "recording": "w2/blender2",
+    "realTime": "painting the edited shape 3 min 27 s on an RTX 2060 6 GB", "modelTitle": "Cactus with a flat base",
+    "hideRuns": ["20261112-190243-", "20261112-192708-", "20261113-142708-", "20261113-152331-", "20261113-162436-", "20261113-164329-"] },
+  { "id": "free-roam", "title": "Free roam: Library, print check, export", "recording": "w2/roam4", "mode": "roam",
+    "realTime": "Everything here is finished. Open any cast, check it for printing, export it." }
 ]

@@ -1,0 +1,14 @@
+[
+  { "id": "prompt-to-model", "title": "Prompt to model", "recording": "fake-w2/prompt",
+    "realTime": "fake engines, for testing", "modelTitle": "Oak barrel (fake)" },
+  { "id": "image-to-model", "title": "Image to model, with reviews", "recording": "fake-w2/image",
+    "realTime": "fake engines, for testing", "modelTitle": "From an image (fake)" },
+  { "id": "extra-views", "title": "Extra views and Solid windows", "recording": "fake-w2/views",
+    "realTime": "fake engines, for testing", "modelTitle": "Sports car (fake)" },
+  { "id": "batch", "title": "Batch queue", "recording": "fake-w2/batch",
+    "realTime": "fake engines, for testing", "modelTitle": "Batch casts (fake)" },
+  { "id": "blender", "title": "Blender round trip", "recording": "fake-w2/blender",
+    "realTime": "fake engines, for testing", "modelTitle": "Edited barrel (fake)" },
+  { "id": "free-roam", "title": "Free roam: Library, print check, export", "recording": "fake-w2/roam", "mode": "roam",
+    "realTime": "Everything here is finished. Open any cast, check it for printing, export it." }
+]
