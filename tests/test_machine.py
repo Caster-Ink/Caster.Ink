@@ -1,5 +1,8 @@
 """Machine settings (%APPDATA%\\Caster.Ink\\settings.json), with CASTER_SETTINGS_DIR and LOCALAPPDATA/APPDATA
-pointed at pytest's temporary folder."""
+pointed at pytest's temporary folder.
+
+The Windows-layout tests and the Linux-layout tests both run on either system: machine._LINUX picks the layout, and
+the paths are only joined and looked up in pytest's temporary folder."""
 import json
 from pathlib import Path
 
@@ -13,7 +16,14 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setenv("CASTER_SETTINGS_DIR", str(tmp_path / "settings"))
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
+    monkeypatch.setattr(machine, "_LINUX", False)  # the Windows layout, on any system
     return tmp_path
+
+
+@pytest.fixture
+def linux_home(home, monkeypatch):
+    monkeypatch.setattr(machine, "_LINUX", True)  # the Linux layout, on any system
+    return home
 
 
 def comfy_desktop(home: Path, *installs: str) -> list:
@@ -108,3 +118,36 @@ def test_model_paths_file_can_be_switched_off(home):
     (yaml_dir / "x.yaml").write_text("")
     machine.save(comfy_model_paths_file="")
     assert machine.resolve().comfy_model_paths_file is None
+
+
+# ---- Linux layout (decided 2026-11-16) ----------------------------------------------------------
+
+def test_linux_settings_folder_follows_xdg_config_home(linux_home, monkeypatch):
+    monkeypatch.delenv("CASTER_SETTINGS_DIR")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(linux_home / "xdg"))
+    assert machine.settings_dir() == linux_home / "xdg" / "Caster.Ink"
+    monkeypatch.delenv("XDG_CONFIG_HOME")
+    assert machine.settings_dir() == Path.home() / ".config" / "Caster.Ink"
+    monkeypatch.setenv("CASTER_SETTINGS_DIR", str(linux_home / "settings"))  # the override still wins
+    assert machine.settings_dir() == linux_home / "settings"
+
+
+def test_linux_never_guesses_a_comfyui(linux_home):
+    comfy_desktop(linux_home, "eevee")  # a Windows-layout install lying around is not picked up
+    r = machine.resolve()
+    assert r.comfy_dir is None and r.comfy_python is None and r.comfy_models_dir is None
+    assert r.comfy_model_paths_file is None
+
+
+def test_linux_chosen_comfyui_uses_its_venv_python_and_models(linux_home):
+    comfy = linux_home / "ComfyUI"
+    (comfy / "venv" / "bin").mkdir(parents=True)
+    (comfy / "venv" / "bin" / "python").write_text("")
+    machine.save(comfy_dir=str(comfy))
+    r = machine.resolve()
+    assert r.comfy_python == comfy / "venv" / "bin" / "python"  # only venv exists
+    assert r.comfy_models_dir == comfy / "models" and r.comfy_model_paths_file is None
+    (comfy / ".venv" / "bin").mkdir(parents=True)
+    (comfy / ".venv" / "bin" / "python").write_text("")
+    assert machine.resolve().comfy_python == comfy / ".venv" / "bin" / "python"  # .venv comes first
+    assert machine.default_comfy_python(linux_home / "empty") == linux_home / "empty" / ".venv" / "bin" / "python"

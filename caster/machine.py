@@ -5,6 +5,10 @@ folder itself can be one of them. CASTER_SETTINGS_DIR replaces that folder (the 
 the real file). The main process writes the file on first launch (ensure_file); a missing or broken file reads as
 all defaults.
 
+Linux (decided 2026-11-16): the file is in $XDG_CONFIG_HOME/Caster.Ink, or ~/.config/Caster.Ink when that variable
+isn't set. ComfyUI isn't looked for there (the Comfy Desktop lookups are Windows layouts): its folder is chosen in
+Settings, and its Python then defaults to .venv/bin/python inside it, or venv/bin/python when only that exists.
+
 A value is either "default" or a full path. "default" is worked out each time it is read, so a default library
 keeps following the app folder until someone picks another one in Settings. Only comfy_model_paths_file may also
 be "" (don't pass a model-paths file to ComfyUI).
@@ -14,6 +18,7 @@ library\\settings.json and move with the library.
 """
 import json
 import os
+import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,12 +39,15 @@ AUTO_SAFE_RETRY = ("batches", "all")
 
 _ROOT = Path(__file__).resolve().parents[1]  # the app folder (config.ROOT; not imported to keep this module standalone)
 _lock = threading.Lock()
+_LINUX = sys.platform.startswith("linux")  # the tests set this to check the Linux paths on Windows too
 
 
 def settings_dir() -> Path:
     override = os.environ.get("CASTER_SETTINGS_DIR")
     if override:
         return Path(override)
+    if _LINUX:
+        return Path(os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")) / APP_DIR_NAME
     appdata = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
     return Path(appdata) / APP_DIR_NAME
 
@@ -151,7 +159,10 @@ def comfy_desktop_dir() -> Path:
 
 
 def detect_comfy_dir() -> Optional[Path]:
-    """A Comfy Desktop install, when exactly one has a ComfyUI\\main.py. Several or none: no guess."""
+    """A Comfy Desktop install, when exactly one has a ComfyUI\\main.py. Several or none: no guess. Linux: never a
+    guess."""
+    if _LINUX:
+        return None
     installs = comfy_desktop_dir() / "ComfyUI-Installs"
     try:
         found = sorted(d / "ComfyUI" for d in installs.iterdir() if (d / "ComfyUI" / "main.py").is_file())
@@ -161,6 +172,8 @@ def detect_comfy_dir() -> Optional[Path]:
 
 
 def _is_comfy_desktop(comfy_dir: Path) -> bool:
+    if _LINUX:
+        return False
     try:
         Path(comfy_dir).resolve().relative_to(comfy_desktop_dir().resolve())
         return True
@@ -172,6 +185,9 @@ def default_comfy_python(comfy_dir: Optional[Path]) -> Optional[Path]:
     """Comfy Desktop and manual installs keep a .venv inside ComfyUI; the portable build has python_embeded next to it."""
     if comfy_dir is None:
         return None
+    if _LINUX:
+        venv, plain = comfy_dir / ".venv" / "bin" / "python", comfy_dir / "venv" / "bin" / "python"
+        return plain if not venv.is_file() and plain.is_file() else venv
     venv = comfy_dir / ".venv" / "Scripts" / "python.exe"
     portable = comfy_dir.parent / "python_embeded" / "python.exe"
     if not venv.is_file() and portable.is_file():

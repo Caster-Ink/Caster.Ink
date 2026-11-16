@@ -18,6 +18,11 @@ long-running process that made casts fail with "not enough memory". u2net stays 
 Out of memory (2026-11-16): a cutout can fail two ways, and the message says which. Either the remover hit its own
 cap (Windows reports that on the job's completion port), or Windows itself ran low because other processes held the
 memory (seen 2026-11-15: the 3D models were loaded at the same time). CutoutMemoryError carries the numbers.
+
+Linux (2026-11-16, caster/procs_linux.py; tested in Docker only): the cap gives no signal there, so "which limit"
+comes from the failed request's size or is a "probably" guess. And when Linux itself runs low it usually kills a
+process outright instead of refusing memory: a remover that was killed while the kernel's out-of-memory kill count
+rose is reported as "probably Linux ran low". The messages say "Linux" where the Windows ones say "Windows".
 """
 import os
 import re
@@ -49,6 +54,10 @@ REPORT_INVITE = "https://discord.gg/gP2xAhxF53"  # where failure reports go, for
 # Left out by the service where Safe mode can't help (the cast was already in it, or an extra-view job's cutout).
 ALWAYS_SAFE_HINT = " If this keeps happening, turn on Always cast in safe mode in Settings."
 _NOT_PROGRAMS = {"system idle process", "system", "registry", "memory compression", "secure system"}
+_LINUX = sys.platform.startswith("linux")
+# "The system ran low": the value stored in an error's info["limit"], and the name the message uses.
+SYSTEM_LIMIT, SYSTEM_NAME = ("linux", "Linux") if _LINUX else ("windows", "Windows")
+SYSTEM_LIMITS = ("windows", "linux")
 
 _sessions = {}
 _sessions_lock = threading.Lock()
@@ -81,24 +90,28 @@ def _gb(n_bytes) -> float:
 
 
 def which_limit(cap_signal, peak_b: int, request_b, cap_b: int, lowest_free_b: float):
-    """(limit, certain) with limit "cap" (the remover's own cap) or "windows" (Windows ran low).
+    """(limit, certain) with limit "cap" (the remover's own cap) or SYSTEM_LIMIT: "windows" (Windows ran low), on
+    Linux "linux".
 
-    1. Windows' own signal from the job (True/False; None when the job had no completion port).
+    1. Windows' own signal from the job (True/False; None when the job had no completion port, and always on Linux).
     2. The failed request's size from the error text: if what the remover had plus what it asked for still fits under
        the cap, the cap can't have refused it.
     3. Neither: a best guess (the user's choice, 2026-11-16), the limit that had less room left."""
     if cap_signal is True:
         return "cap", True
     if request_b is not None:
-        return ("cap" if peak_b + request_b > cap_b else "windows"), True
+        return ("cap" if peak_b + request_b > cap_b else SYSTEM_LIMIT), True
     if cap_signal is False:
-        return "windows", True
-    return ("cap" if cap_b - peak_b < lowest_free_b else "windows"), False
+        return SYSTEM_LIMIT, True
+    return ("cap" if cap_b - peak_b < lowest_free_b else SYSTEM_LIMIT), False
 
 
 def memory_users(roles: dict, remover_peak_b: int = 0) -> dict:
     """Who held the memory just now: Caster's own processes by role (a role's child processes count toward it), and
-    the TOP_PROGRAMS biggest other programs (processes of the same name added up). Commit charge, in GB."""
+    the TOP_PROGRAMS biggest other programs (processes of the same name added up). Commit charge, in GB.
+
+    On Linux the number is each process's memory in RAM (RSS; the user's choice, 2026-11-16): there is no private
+    commit figure. Memory shared between processes is counted in each, so a many-process program reads high."""
     try:
         import psutil
         procs = {}
@@ -108,7 +121,7 @@ def memory_users(roles: dict, remover_peak_b: int = 0) -> dict:
             except (psutil.Error, OSError):
                 continue
             procs[p.info["pid"]] = (p.info["ppid"], p.info["name"] or "?", p.info["create_time"] or 0,
-                                    getattr(mi, "private", None) or mi.vms)
+                                    mi.rss if _LINUX else (getattr(mi, "private", None) or mi.vms))
     except Exception as e:  # never let the snapshot hide the real error
         return {"caster": [["background remover", _gb(remover_peak_b)]], "others": [], "snapshot_error": str(e)}
 
@@ -147,8 +160,8 @@ def memory_message(info: dict) -> str:
     if info["limit"] == "cap":
         lines = [f"Out of memory during the cutout: {probably}the background remover reached its {cap:.1f} GB cap."]
     else:
-        lines = [f"Out of memory during the cutout: {probably}Windows ran low on memory."]
-    numbers = f"The remover used {peak:.1f} of its {cap:.1f} GB; Windows had {low:.1f} GB free at the lowest."
+        lines = [f"Out of memory during the cutout: {probably}{SYSTEM_NAME} ran low on memory."]
+    numbers = f"The remover used {peak:.1f} of its {cap:.1f} GB; {SYSTEM_NAME} had {low:.1f} GB free at the lowest."
     if info.get("request_mb"):
         numbers += f" It had just asked for {info['request_mb']} MB more."
     lines.append(numbers)
@@ -181,10 +194,11 @@ def cast_cutout(img: Image.Image, roles: dict = None, memory: dict = None) -> Im
 
     `roles` ({pid: role}) names Caster's own processes for the out-of-memory message. `memory`, if given, is filled
     with this cutout's numbers (peak_gb, lowest_free_gb, cap_gb), also when it fails."""
-    from .engines.comfy import available_commit_gb, start_in_job
+    from .engines.comfy import available_commit_gb, oom_kills, start_in_job
     with tempfile.TemporaryDirectory(prefix="caster-cutout-") as tmp:
         src, out = Path(tmp) / "in.png", Path(tmp) / "out.png"
         img.convert("RGB").save(src)
+        kills_before = oom_kills()  # Linux: the kernel's out-of-memory kill count; None on Windows
         lowest = [available_commit_gb()]
         stop = threading.Event()
 
@@ -217,8 +231,20 @@ def cast_cutout(img: Image.Image, roles: dict = None, memory: dict = None) -> Im
         if code is None:
             raise RuntimeError(f"the background remover took longer than {CUTOUT_TIMEOUT_S} s and was stopped")
         err = Path(str(out) + ".err")
+        if code < 0 and not err.is_file():
+            # Linux only (a Windows exit code is never negative): a signal that Caster didn't send ended the remover
+            # before it could write its error. That is what Linux does when the machine runs low, but the signal
+            # alone doesn't prove it, so the kernel's kill count decides (the user's choice, 2026-11-16). The count
+            # doesn't name the process it killed, hence "probably".
+            kills_after = oom_kills()
+            if kills_before is not None and kills_after is not None and kills_after > kills_before:
+                info = {"kind": "cutout_memory", "limit": SYSTEM_LIMIT, "certain": False, **numbers, "request_mb": None,
+                        "cap_signal": cap_signal, "users": memory_users(dict(roles or {}), peak),
+                        "detail": f"killed by signal {-code}; out-of-memory kills went from {kills_before} to {kills_after}"}
+                raise CutoutMemoryError(memory_message(info), info)
+            raise RuntimeError(f"the background remover was killed (signal {-code})")
         if code != 0 or not out.is_file():
-            detail = err.read_text(encoding="utf-8").strip().splitlines()[-1] if err.is_file() else f"exit code {code}"
+            detail =err.read_text(encoding="utf-8").strip().splitlines()[-1] if err.is_file() else f"exit code {code}"
             if cap_signal or any(s in detail for s in MEMORY_MARKERS):
                 m = _REQUEST_RE.search(detail)
                 request_b = int(m.group(1)) if m else None

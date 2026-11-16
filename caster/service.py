@@ -17,13 +17,13 @@ from pathlib import Path
 
 from PIL import Image
 
-from . import config, machine
+from . import config, desktop, machine
 from . import cutout as cutout_mod
 from . import export as export_mod
 from . import meshcheck
 from . import styles as styles_mod
 from . import views as views_mod
-from .framing import ALWAYS_SAFE_HINT, REPORT_INVITE, CutoutMemoryError
+from .framing import ALWAYS_SAFE_HINT, REPORT_INVITE, SYSTEM_LIMITS, CutoutMemoryError
 from .jobqueue import ACTIVE as ACTIVE_JOB_STATES
 from .jobqueue import JobQueue
 from .library import Library, slugify
@@ -85,13 +85,14 @@ MAX_NOTICES = 20
 
 
 def _reveal_in_explorer(path: Path) -> None:
-    """Opens a File Explorer window with the file selected (Windows only)."""
-    subprocess.run(["explorer", f"/select,{path}"], check=False)
+    """Opens a File Explorer window with the file selected (Windows); on Linux, the folder that holds the file."""
+    desktop.reveal(path)
 
 
 def _open_in_browser(url: str) -> None:
-    """Hands the URL to Windows, which opens it in the default browser (not in Caster's own window)."""
-    os.startfile(url)
+    """Hands the URL to Windows (on Linux: xdg-open), which opens it in the default browser (not in Caster's own
+    window)."""
+    desktop.open_path(url)
 
 
 def _commit() -> str:
@@ -248,7 +249,7 @@ class Service:
         safe = r.get("safe_mode")
         # Safe mode only separates the cutout from the 3D models: no help when the remover hit its own cap, or for
         # the cutouts an extra-views job makes inside its own worker.
-        can_help = info.get("limit") == "windows" and (job is None or job["kind"] in THREE_D_KINDS)
+        can_help = info.get("limit") in SYSTEM_LIMITS and (job is None or job["kind"] in THREE_D_KINDS)
         if can_help and not safe and self._auto_retry_allowed(r):
             at = _now()
             note = f"Ran into “{message.splitlines()[0]}” and was retried in safe mode by itself at {at[11:16]}."
