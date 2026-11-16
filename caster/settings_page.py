@@ -70,14 +70,19 @@ def describe(service) -> dict:
                    "restart_needed": Path(models_next) != Path(config.MODELS)},
         "comfy": {"problems": qwen.comfy_problems(resolved)},
         "log_file": str(config.LOG_FILE),
+        "memory": machine.memory_settings(),
     }
 
 
 def apply(service, changes: dict) -> dict:
     """Save the given settings. The library is switched first, so a refused switch saves nothing."""
-    unknown = set(changes) - set(machine.PATH_KEYS)
+    unknown = set(changes) - set(machine.PATH_KEYS) - set(machine.MEMORY_DEFAULTS)
     if unknown:
         raise ValueError(f"unknown setting: {', '.join(sorted(unknown))}")
+    memory = {k: v for k, v in changes.items() if k in machine.MEMORY_DEFAULTS}
+    changes = {k: v for k, v in changes.items() if k not in machine.MEMORY_DEFAULTS}
+    if memory:
+        machine.save(**memory)  # checked by machine._clean_memory; applies to the next cast or failure
     clean = {}
     for key, value in changes.items():
         value = (value or "").strip().strip('"') if isinstance(value, str) else value

@@ -77,8 +77,9 @@ def _serve_loop(family, make_engine, cmd_q, evt_q, cancel_event, gpu_probe, idle
         except JobCancelled:
             evt_q.put({"type": "cancelled", "job_id": jid})
         except Exception as e:
-            evt_q.put({"type": "failed", "job_id": jid, "error": f"{type(e).__name__}: {e}",
-                       "traceback": traceback.format_exc()})
+            info = getattr(e, "info", None)  # framing.CutoutMemoryError: its message reads on its own, no type name
+            evt_q.put({"type": "failed", "job_id": jid, "error": str(e) if info else f"{type(e).__name__}: {e}",
+                       "info": info, "traceback": traceback.format_exc()})
             evt_q.put({"type": "exit", "reason": "after failure"})
             return
         finally:

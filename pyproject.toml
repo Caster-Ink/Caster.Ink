@@ -20,6 +20,7 @@ dependencies = [
     "ninja", "pybind11", "setuptools", "wheel",
     # app
     "fastapi", "uvicorn", "python-multipart", "send2trash", "truststore",
+    "psutil",  # the out-of-memory message names the programs holding memory (framing.memory_users)
 ]
 
 [project.optional-dependencies]

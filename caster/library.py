@@ -123,7 +123,7 @@ class Library:
             if q and q.lower() not in (r.get("prompt") or "").lower():
                 continue
             entry = {k: r.get(k) for k in ("id", "created", "source", "prompt", "style", "state", "files",
-                                            "parent", "error", "upload_name")}
+                                            "parent", "error", "upload_name", "safe_mode")}
             takes = (r.get("concepts") or {}).get("takes") or []
             entry["preview"] = (r.get("files") or {}).get("thumb") or (takes[0]["file"] if takes else None)
             out.append(entry)

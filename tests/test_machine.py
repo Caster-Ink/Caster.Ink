@@ -40,7 +40,8 @@ def test_no_file_reads_as_defaults_next_to_the_app(home):
 def test_first_launch_writes_default_markers_once(home):
     assert machine.ensure_file() is True
     data = json.loads(machine.settings_file().read_text(encoding="utf-8"))
-    assert data == {"version": 1, **{k: "default" for k in machine.PATH_KEYS}}
+    assert data == {"version": 1, **{k: "default" for k in machine.PATH_KEYS},
+                    "safe_mode_always": False, "auto_safe_retry": "batches"}
     machine.save(library_dir=str(home / "mine"))
     assert machine.ensure_file() is False  # an existing file is never overwritten
     assert machine.load()["library_dir"] == str(home / "mine")

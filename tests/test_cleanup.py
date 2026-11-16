@@ -182,7 +182,7 @@ def test_hunyuan_engine_wiring_without_models(tmp_path, monkeypatch):
     from caster.engines import base, hunyuan
 
     alpha = _square_alpha(size=256, lo=60, hi=200)
-    monkeypatch.setattr(hunyuan, "cast_cutout", lambda img: _rgba(alpha))
+    monkeypatch.setattr(hunyuan, "cast_cutout", lambda img, **kw: _rgba(alpha))  # roles=, memory=: see framing.cast_cutout
     Image.new("RGB", (256, 256), "white").save(tmp_path / "take.png")
     seen = {}
 

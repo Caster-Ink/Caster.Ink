@@ -14,7 +14,13 @@ A missing model file is downloaded by rembg on first use (from rembg's GitHub re
 BiRefNet-lite runs in a short-lived process of its own (caster/cutout_worker.py), with a memory cap: onnxruntime
 keeps the memory of its largest run, about 7-8 GB more after every cutout (measured 2026-11-13), and in a
 long-running process that made casts fail with "not enough memory". u2net stays in-process (about 2 GB after 3).
+
+Out of memory (2026-11-16): a cutout can fail two ways, and the message says which. Either the remover hit its own
+cap (Windows reports that on the job's completion port), or Windows itself ran low because other processes held the
+memory (seen 2026-11-15: the 3D models were loaded at the same time). CutoutMemoryError carries the numbers.
 """
+import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -33,6 +39,16 @@ FRAMING_REMOVER = "u2net"
 CAST_REMOVER = "birefnet-general-lite"
 CUTOUT_MEMORY_LIMIT = 12 * 2**30  # one BiRefNet-lite cutout of a 1024 px image measured 8.5 GB
 CUTOUT_TIMEOUT_S = 600            # about 8 s per image on this CPU, plus a first-use download of 214 MB
+MEMORY_SAMPLE_S = 0.25            # how often system commit free is read while the remover runs
+MEMORY_MARKERS = ("not enough memory", "bad_alloc", "bad allocation", "MemoryError", "Failed to allocate")
+# onnxruntime's wording (seen 2026-11-15): "... Failed to allocate memory for requested buffer of size 822083584"
+_REQUEST_RE = re.compile(r"requested buffer of size (\d+)")
+MODELS_LOADED_GB = 1.0            # a "3D models" process holding more than this counts as "loaded" in the message
+TOP_PROGRAMS = 3
+REPORT_INVITE = "https://discord.gg/gP2xAhxF53"  # where failure reports go, for now (the user's choice, 2026-11-16)
+# Left out by the service where Safe mode can't help (the cast was already in it, or an extra-view job's cutout).
+ALWAYS_SAFE_HINT = " If this keeps happening, turn on Always cast in safe mode in Settings."
+_NOT_PROGRAMS = {"system idle process", "system", "registry", "memory compression", "secure system"}
 
 _sessions = {}
 _sessions_lock = threading.Lock()
@@ -51,34 +67,175 @@ def _child_command(model: str, src: Path, out: Path) -> list:
     return [sys.executable, "-m", "caster.cutout_worker", model, str(src), str(out)]
 
 
-def cast_cutout(img: Image.Image) -> Image.Image:
+class CutoutMemoryError(RuntimeError):
+    """The background remover ran out of memory. `info` holds which limit, the numbers and the biggest users; str() is
+    the message: a short first line (the queue row), then the full explanation (the cast's page)."""
+
+    def __init__(self, message: str, info: dict):
+        super().__init__(message)
+        self.info = info
+
+
+def _gb(n_bytes) -> float:
+    return round(n_bytes / 2**30, 1)
+
+
+def which_limit(cap_signal, peak_b: int, request_b, cap_b: int, lowest_free_b: float):
+    """(limit, certain) with limit "cap" (the remover's own cap) or "windows" (Windows ran low).
+
+    1. Windows' own signal from the job (True/False; None when the job had no completion port).
+    2. The failed request's size from the error text: if what the remover had plus what it asked for still fits under
+       the cap, the cap can't have refused it.
+    3. Neither: a best guess (the user's choice, 2026-11-16), the limit that had less room left."""
+    if cap_signal is True:
+        return "cap", True
+    if request_b is not None:
+        return ("cap" if peak_b + request_b > cap_b else "windows"), True
+    if cap_signal is False:
+        return "windows", True
+    return ("cap" if cap_b - peak_b < lowest_free_b else "windows"), False
+
+
+def memory_users(roles: dict, remover_peak_b: int = 0) -> dict:
+    """Who held the memory just now: Caster's own processes by role (a role's child processes count toward it), and
+    the TOP_PROGRAMS biggest other programs (processes of the same name added up). Commit charge, in GB."""
+    try:
+        import psutil
+        procs = {}
+        for p in psutil.process_iter(["pid", "ppid", "name", "create_time"]):
+            try:
+                mi = p.memory_info()
+            except (psutil.Error, OSError):
+                continue
+            procs[p.info["pid"]] = (p.info["ppid"], p.info["name"] or "?", p.info["create_time"] or 0,
+                                    getattr(mi, "private", None) or mi.vms)
+    except Exception as e:  # never let the snapshot hide the real error
+        return {"caster": [["background remover", _gb(remover_peak_b)]], "others": [], "snapshot_error": str(e)}
+
+    def role_of(pid):
+        seen = set()
+        while pid not in seen:
+            if pid in roles:
+                return roles[pid]
+            if pid not in procs:
+                return None
+            seen.add(pid)
+            parent = procs[pid][0]
+            if parent in procs and procs[parent][2] > procs[pid][2]:  # a reused pid: younger than its "child"
+                return None
+            pid = parent
+        return None
+
+    caster, others = {}, {}
+    for pid, (_, name, _, commit) in procs.items():
+        role = role_of(pid)
+        if role:
+            caster[role] = caster.get(role, 0) + commit
+        elif pid not in (0, 4) and name.lower() not in _NOT_PROGRAMS:
+            key = name[:-4] if name.lower().endswith(".exe") else name
+            others[key] = others.get(key, 0) + commit
+    if remover_peak_b:
+        caster["background remover"] = remover_peak_b
+    top = sorted(others.items(), key=lambda kv: -kv[1])[:TOP_PROGRAMS]
+    return {"caster": [[r, _gb(b)] for r, b in sorted(caster.items(), key=lambda kv: -kv[1])],
+            "others": [[n, _gb(b)] for n, b in top]}
+
+
+def memory_message(info: dict) -> str:
+    cap, peak, low = info["cap_gb"], info["peak_gb"], info["lowest_free_gb"]
+    probably = "" if info["certain"] else "probably "
+    if info["limit"] == "cap":
+        lines = [f"Out of memory during the cutout: {probably}the background remover reached its {cap:.1f} GB cap."]
+    else:
+        lines = [f"Out of memory during the cutout: {probably}Windows ran low on memory."]
+    numbers = f"The remover used {peak:.1f} of its {cap:.1f} GB; Windows had {low:.1f} GB free at the lowest."
+    if info.get("request_mb"):
+        numbers += f" It had just asked for {info['request_mb']} MB more."
+    lines.append(numbers)
+    users = info.get("users") or {}
+    models = next((gb for role, gb in users.get("caster", []) if role == "3D models"), 0)
+    if info["limit"] == "cap":
+        lines.append(f"Likely cause: this image needed more than the remover's {cap:.1f} GB. Safe mode wouldn't help, "
+                     "because it frees memory elsewhere, not inside the remover.")
+    elif models >= MODELS_LOADED_GB:
+        lines.append(f"Likely cause: Caster's 3D models were loaded at the same time ({models:.1f} GB).")
+    else:
+        lines.append("Likely cause: other programs were using most of the memory.")
+    if users.get("others") or users.get("caster"):
+        parts = []
+        if users.get("others"):
+            parts.append("Using the most memory: " + ", ".join(f"{n} {gb:.1f} GB" for n, gb in users["others"]) + ".")
+        if users.get("caster"):
+            parts.append("Caster: " + ", ".join(f"{r} {gb:.1f} GB" for r, gb in users["caster"]) + ".")
+        lines.append(" ".join(parts))
+    if info["limit"] == "cap":
+        lines.append("What to do: try a different image, or Retry.")
+    else:
+        lines.append("What to do: close programs you don't need, then Retry." + ALWAYS_SAFE_HINT)
+    return "\n".join(lines)
+
+
+def cast_cutout(img: Image.Image, roles: dict = None, memory: dict = None) -> Image.Image:
     """The background remover for anything that becomes (part of) a 3D model. Runs in its own process, which ends
-    afterwards (so its memory is returned) and can't use more than CUTOUT_MEMORY_LIMIT."""
-    from .engines.comfy import start_in_job
+    afterwards (so its memory is returned) and can't use more than CUTOUT_MEMORY_LIMIT.
+
+    `roles` ({pid: role}) names Caster's own processes for the out-of-memory message. `memory`, if given, is filled
+    with this cutout's numbers (peak_gb, lowest_free_gb, cap_gb), also when it fails."""
+    from .engines.comfy import available_commit_gb, start_in_job
     with tempfile.TemporaryDirectory(prefix="caster-cutout-") as tmp:
         src, out = Path(tmp) / "in.png", Path(tmp) / "out.png"
         img.convert("RGB").save(src)
+        lowest = [available_commit_gb()]
+        stop = threading.Event()
+
+        def sample():
+            while not stop.wait(MEMORY_SAMPLE_S):
+                lowest[0] = min(lowest[0], available_commit_gb())
+
         proc, job = start_in_job(_child_command(CAST_REMOVER, src, out), memory_limit=CUTOUT_MEMORY_LIMIT,
                                  cwd=str(Path(__file__).resolve().parents[1]), stdin=subprocess.DEVNULL,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        sampler = threading.Thread(target=sample, daemon=True, name="caster-cutout-memory")
+        sampler.start()
+        code = None
         try:
             code = proc.wait(timeout=CUTOUT_TIMEOUT_S)
         except subprocess.TimeoutExpired:
-            raise RuntimeError(f"the background remover took longer than {CUTOUT_TIMEOUT_S} s and was stopped")
+            pass
         finally:
+            stop.set()
+            sampler.join(timeout=2)
+            lowest[0] = min(lowest[0], available_commit_gb())
+            peak = job.peak_process_commit()  # read before close(): the job's numbers go with it
+            cap_signal = job.hit_memory_limit()
             job.close()  # kills the child if it is still running; it is in a job of its own
             if proc.poll() is None:
                 proc.wait(timeout=30)  # let it finish dying so its files can be deleted
+        numbers = {"peak_gb": _gb(peak), "lowest_free_gb": round(lowest[0], 1), "cap_gb": _gb(CUTOUT_MEMORY_LIMIT)}
+        if memory is not None:
+            memory.update(numbers)
+        if code is None:
+            raise RuntimeError(f"the background remover took longer than {CUTOUT_TIMEOUT_S} s and was stopped")
         err = Path(str(out) + ".err")
         if code != 0 or not out.is_file():
             detail = err.read_text(encoding="utf-8").strip().splitlines()[-1] if err.is_file() else f"exit code {code}"
-            if any(s in detail for s in ("not enough memory", "bad_alloc", "bad allocation", "MemoryError", "Failed to allocate")):
-                raise RuntimeError(f"the background remover needed more than {CUTOUT_MEMORY_LIMIT / 2**30:.1f} GB of "
-                                   f"memory and was stopped ({detail})")
+            if cap_signal or any(s in detail for s in MEMORY_MARKERS):
+                m = _REQUEST_RE.search(detail)
+                request_b = int(m.group(1)) if m else None
+                limit, certain = which_limit(cap_signal, peak, request_b, CUTOUT_MEMORY_LIMIT, lowest[0] * 2**30)
+                info = {"kind": "cutout_memory", "limit": limit, "certain": certain, **numbers,
+                        "request_mb": round(request_b / 1e6) if request_b else None, "cap_signal": cap_signal,
+                        "detail": detail, "users": memory_users(dict(roles or {}), peak)}
+                raise CutoutMemoryError(memory_message(info), info)
             raise RuntimeError(f"the background remover failed: {detail}")
         with Image.open(out) as result:
             result.load()
         return result
+
+
+def own_roles(own_role: str) -> dict:
+    """{pid: role} for a cutout started from a worker process: this process and the app that started it."""
+    return {os.getpid(): own_role, os.getppid(): "app"}
 
 
 def check_framing(rgba: Image.Image) -> dict:

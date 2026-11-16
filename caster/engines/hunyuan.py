@@ -12,7 +12,7 @@ from PIL import Image
 
 from .. import cutout, meshcheck
 from ..config import VENDOR_HUNYUAN
-from ..framing import CAST_REMOVER, cast_cutout
+from ..framing import CAST_REMOVER, cast_cutout, own_roles
 from .base import Engine
 
 SHAPE_MODEL = ("tencent/Hunyuan3D-2mini", "hunyuan3d-dit-v2-mini")
@@ -95,13 +95,15 @@ class HunyuanEngine(Engine):
         elif cutout.needs_background_removal(image):
             ctx.progress("removing background", 0.02, None)
             t = time.time()
-            raw = cast_cutout(image)
+            memory = {}
+            raw = cast_cutout(image, roles=own_roles("3D models"), memory=memory)
             raw.save(run_dir / "input_nobg_raw.png")
             files["nobg_raw"] = "input_nobg_raw.png"
             times["remove_background"] = round(time.time() - t, 1)
             t = time.time()
             image, cutout_report = cutout.clean(raw, source=image, remove_strands=params.get("remove_strands", True))
             cutout_report["remover"] = CAST_REMOVER
+            cutout_report["memory"] = memory
             times["cutout_clean"] = round(time.time() - t, 2)
         else:  # the image brought its own transparency: it is somebody's deliberate cutout, so leave it alone
             image = image.convert("RGBA")

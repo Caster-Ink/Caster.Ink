@@ -5,20 +5,25 @@ All public methods are safe to call from the API threads.
 """
 import io
 import json
+import os
 import random
 import shutil
+import subprocess
 import threading
+import traceback
 import uuid
 from datetime import datetime
 from pathlib import Path
 
 from PIL import Image
 
+from . import config, machine
 from . import cutout as cutout_mod
 from . import export as export_mod
 from . import meshcheck
 from . import styles as styles_mod
 from . import views as views_mod
+from .framing import ALWAYS_SAFE_HINT, REPORT_INVITE, CutoutMemoryError
 from .jobqueue import ACTIVE as ACTIVE_JOB_STATES
 from .jobqueue import JobQueue
 from .library import Library, slugify
@@ -71,11 +76,44 @@ def _without_light_match(entry: dict) -> dict:
 REMEMBERED_SWITCHES = ("review_cutout", "review_shells", "strands", "review_views", "relight", "two_views", "weighting")
 CHOICE_GROUPS = ("create", "batch")
 
+# Safe mode (decided 2026-11-16): a Safe-mode cast never makes its cutout while the 3D models are loaded. Its cutout runs
+# in the "preparing" thread, one at a time, after the 3D worker (these job kinds) has been stopped; until then no new 3D
+# job starts, except a texture step that finishes a cast already in progress. Concepts and views may still run.
+THREE_D_KINDS = ("cast", "cast_mv")
+FAMILY_ROLES = {"cast": "3D models", "cast_mv": "3D models", "concepts": "concept models", "views": "extra-view models"}
+MAX_NOTICES = 20
+
+
+def _reveal_in_explorer(path: Path) -> None:
+    """Opens a File Explorer window with the file selected (Windows only)."""
+    subprocess.run(["explorer", f"/select,{path}"], check=False)
+
+
+def _open_in_browser(url: str) -> None:
+    """Hands the URL to Windows, which opens it in the default browser (not in Caster's own window)."""
+    os.startfile(url)
+
+
+def _commit() -> str:
+    try:
+        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(config.ROOT), capture_output=True,
+                             text=True, timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return out.stdout.strip() or "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
 
 class Service:
-    def __init__(self, library_root, worker, start: bool = True, poll_interval: float = 0.2, trash=None, cutter=None):
+    def __init__(self, library_root, worker, start: bool = True, poll_interval: float = 0.2, trash=None, cutter=None,
+                 memory_settings=None, report_dir=None):
         self.lib = Library(library_root, trash=trash)
         self._cutter = cutter  # background remover for the cutout review; None = the real one
+        self._memory_settings = memory_settings or machine.memory_settings  # read each time: Settings can change it
+        self.report_dir = Path(report_dir) if report_dir else config.LOG_DIR / "reports"
+        self._safe_wait = []       # run ids whose Safe-mode cutout waits for the 3D models to be out of memory
+        self._safe_running = None  # the run whose Safe-mode cutout is being made now
+        self._notices = []         # automatic Safe-mode retries, for the UI's toast
+        self._notice_seq = 0
         self.jobs = JobQueue(self.lib.root / "queue.json")
         self.styles = styles_mod.load()
         self.worker = worker
@@ -105,12 +143,17 @@ class Service:
             with self.lock:
                 for e in events:
                     self._handle(e)
+                self._advance_safe()
                 self._dispatch()
 
     def _dispatch(self):
         if self.worker.state == "busy":
             return
-        job = self.jobs.next_runnable()
+        skip = None
+        if self._safe_wait or self._safe_running:
+            making = self._safe_running is not None
+            skip = lambda j: j["kind"] in THREE_D_KINDS and (making or j["params"].get("step") != "texture")  # noqa: E731
+        job = self.jobs.next_runnable(skip)
         if job is None:
             return
         self.jobs.update(job["id"], state="running", started=_now(), progress=None, gpu_reason=None,
@@ -141,7 +184,11 @@ class Service:
             self._after_stop(job)
         elif t == "failed":
             self.jobs.update(jid, state="failed", finished=_now(), progress=None, error=e.get("error"))
-            self._safe_run_update(job["run_id"], state="failed", error=e.get("error"))
+            if e.get("info"):  # the background remover ran out of memory (framing.CutoutMemoryError)
+                self._memory_failure(job["run_id"], e.get("error"), e["info"], e.get("traceback"), job=job)
+            else:
+                self._safe_run_update(job["run_id"], state="failed", error=e.get("error"), error_info=None,
+                                      failed_job=jid, failed_step=None)
         elif t == "done":
             self.jobs.update(jid, state="done", finished=_now(), progress=None)
             if job["kind"] == "concepts":
@@ -159,6 +206,148 @@ class Service:
 
     def _set_run_state(self, run_id, state):
         self._safe_run_update(run_id, state=state)
+
+    # ---- out of memory in the cutout, and Safe mode -------------------------------------------
+    def _advance_safe(self):
+        """Start the next Safe-mode cutout once the 3D models are out of memory. Called with self.lock held."""
+        if self._safe_running or not self._safe_wait:
+            return
+        w = self.worker
+        if w.state != "stopped" and w.family in THREE_D_KINDS:
+            if w.state == "busy":
+                return  # a 3D job is running: wait for it
+            texture_next = any(j["state"] == "queued" and j["kind"] in THREE_D_KINDS and j["params"].get("step") == "texture"
+                               for j in self.jobs.snapshot()["jobs"])
+            if texture_next and not self.jobs.paused:
+                return  # a cast in progress finishes its texture step on the models already loaded
+            w.stop()  # Caster's own 3D worker, idle: stopped the same way a switch to concepts stops it
+        run_id = self._safe_wait.pop(0)
+        self._safe_running = run_id
+        self._spawn_cutout(run_id)
+
+    def _queue_safe_cutout(self, run_id, front=False):
+        if run_id == self._safe_running or run_id in self._safe_wait:
+            return
+        self._safe_wait.insert(0, run_id) if front else self._safe_wait.append(run_id)
+
+    def _auto_retry_allowed(self, r) -> bool:
+        batch = r.get("batch_id") or (r.get("pending_cast") or {}).get("batch_id")
+        return bool(batch) or self._memory_settings().get("auto_safe_retry") == "all"
+
+    def _add_notice(self, run_id, text):
+        self._notice_seq += 1
+        self._notices = (self._notices + [{"id": self._notice_seq, "run_id": run_id, "text": text, "at": _now()}])[-MAX_NOTICES:]
+
+    def _memory_failure(self, run_id, message, info, tb, job=None):
+        """The cutout ran out of memory. Retry once in Safe mode by itself when that can help and is allowed, otherwise
+        stop with the message (and, if Safe mode was already tried, a report to send). Called with self.lock held."""
+        try:
+            r = self.lib.read(run_id)
+        except KeyError:
+            return
+        safe = r.get("safe_mode")
+        # Safe mode only separates the cutout from the 3D models: no help when the remover hit its own cap, or for
+        # the cutouts an extra-views job makes inside its own worker.
+        can_help = info.get("limit") == "windows" and (job is None or job["kind"] in THREE_D_KINDS)
+        if can_help and not safe and self._auto_retry_allowed(r):
+            at = _now()
+            note = f"Ran into “{message.splitlines()[0]}” and was retried in safe mode by itself at {at[11:16]}."
+            if job is not None:
+                self.jobs.update(job["id"], superseded=True)
+            self.lib.update(run_id, safe_mode={"why": "auto_retry", "at": at}, safe_note=note, error=None, error_info=None,
+                            failed_job=None, failed_step=None, state="preparing")
+            self._add_notice(run_id, note)
+            self._queue_safe_cutout(run_id, front=True)
+            return
+        lines = message.split("\n")
+        if not can_help or safe:
+            lines = [ln.replace(ALWAYS_SAFE_HINT, "") for ln in lines]
+        error_info = {**info, "job_id": job["id"] if job else None, "safe_possible": bool(can_help and not safe),
+                      "safe_tried": bool(safe)}
+        if safe:
+            lines.insert(1, "Safe mode was already tried for this cast.")
+            rel, full = self._write_report(r, "\n".join(lines), info, tb, job)
+            if rel:
+                error_info.update(report=rel, report_path=full)
+                lines.append(f"Please send the report {rel} to the developers on our Discord server: {REPORT_INVITE}")
+        self._safe_run_update(run_id, state="failed", error="\n".join(lines), error_info=error_info,
+                              failed_job=job["id"] if job else None, failed_step=None if job else "cutout")
+
+    def _write_report(self, r, message, info, tb, job):
+        """One file per failure that Safe mode didn't fix, for the user to send to the developers. Returns (path
+        relative to the app folder, full path), or (None, None) if it couldn't be written."""
+        from . import __version__
+        try:
+            self.report_dir.mkdir(parents=True, exist_ok=True)
+            path = self.report_dir / f"{r['id']}-{datetime.now().strftime('%Y%m%d-%H%M%S')}.txt"
+            text = "\n".join([
+                f"Caster.Ink failure report, {_now()}",
+                f"Version: {__version__} (commit {_commit()})",
+                f"Cast: {r['id']}",
+                f"Step: {'job ' + job['kind'] + ' ' + str(job['params'].get('step') or '') if job else 'cutout (preparing)'}",
+                f"Safe mode: {json.dumps(r.get('safe_mode'))}",
+                f"Memory settings: {json.dumps(self._memory_settings())}",
+                "", "Message:", message,
+                "", "Numbers:", json.dumps(info, indent=1),
+                "", "Traceback:", tb or "(none)", ""])
+            path.write_text(text, encoding="utf-8")
+        except OSError:
+            return None, None
+        try:
+            rel = path.resolve().relative_to(config.ROOT.resolve())
+        except ValueError:
+            rel = path
+        return str(rel), str(path.resolve())
+
+    def _roles(self) -> dict:
+        """{pid: role} of Caster's processes as seen from this (the app's) process, for the out-of-memory message."""
+        roles = {os.getpid(): "app"}
+        w = self.worker
+        if w.state != "stopped" and w.pid and w.pid != os.getpid():
+            roles[w.pid] = FAMILY_ROLES.get(w.family, "model worker")
+        return roles
+
+    def retry_run(self, run_id: str, safe: bool = False) -> dict:
+        """The cast page's Retry buttons. Without `safe`: the failed job again (as the Queue's Retry does), or the
+        cutout again when that failed outside the queue. With `safe`: from the cutout, in Safe mode."""
+        with self.lock:
+            r = self.lib.read(run_id)
+            if r["state"] != "failed":
+                raise ValueError("this cast hasn't failed")
+            if safe:
+                if not (r.get("error_info") or {}).get("safe_possible"):
+                    raise ValueError("Safe mode can't help with this failure")
+                if r.get("failed_job"):
+                    self.jobs.update(r["failed_job"], superseded=True)
+                self.lib.update(run_id, safe_mode={"why": "retry", "at": _now()}, error=None, error_info=None,
+                                failed_job=None, failed_step=None, state="preparing")
+                self._queue_safe_cutout(run_id)
+            elif r.get("failed_step") == "cutout":
+                self.lib.update(run_id, error=None, error_info=None, failed_step=None, state="preparing")
+                if r.get("safe_mode"):
+                    self._queue_safe_cutout(run_id)
+                else:
+                    self._spawn_cutout(run_id)
+            elif r.get("failed_job"):
+                self.retry_job(r["failed_job"])
+            else:
+                raise ValueError("nothing to retry here: use Retry in the Queue")
+            return self.lib.read(run_id)
+
+    def reveal_report(self, run_id: str) -> str:
+        path = Path((self.lib.read(run_id).get("error_info") or {}).get("report_path") or "")
+        if not path.name or path.resolve().parent != self.report_dir.resolve() or not path.is_file():
+            raise ValueError("this cast has no failure report")
+        _reveal_in_explorer(path)
+        return str(path)
+
+    @staticmethod
+    def open_invite() -> str:
+        _open_in_browser(REPORT_INVITE)  # only this fixed address
+        return REPORT_INVITE
+
+    def dismiss_views_error(self, run_id: str) -> dict:
+        return self.lib.update(run_id, views_error=None)
 
     def _after_stop(self, job):
         try:
@@ -236,6 +425,8 @@ class Service:
         """Queued to run next: the 3D models are still loaded, and the shape is half of this same cast."""
         self.lib.update(recipe["id"], state="queued")
         params = {"run_dir": str(self.lib.dir(recipe["id"])), "step": "texture", "seed": seed, "image": "input_nobg.png", **CAST_DEFAULTS}
+        if recipe.get("safe_mode"):
+            params["safe_mode"] = True  # the Queue's "Safe mode" tag
         kind = "cast"
         filled = self._filled_views(recipe)
         if _options_of(recipe)["extra_views"] and filled:
@@ -290,7 +481,10 @@ class Service:
         if not tasks:
             return self.lib.update(r["id"], state="waiting_views")
         self.lib.update(r["id"], state="queued")
-        return self.jobs.add("views", r["id"], {"run_dir": str(self.lib.dir(r["id"])), "tasks": tasks},
+        params = {"run_dir": str(self.lib.dir(r["id"])), "tasks": tasks}
+        if r.get("safe_mode"):
+            params["safe_mode"] = True
+        return self.jobs.add("views", r["id"], params,
                              batch_id=(r.get("pending_cast") or {}).get("batch_id"), label=r["prompt"] or "uploaded image")
 
     @staticmethod
@@ -406,7 +600,12 @@ class Service:
         except Exception as e:
             raise ValueError(f"not a readable image: {e}") from e
         if cutout_mod.needs_background_removal(image):
-            cleaned, _ = cutout_mod.clean(self._cut(image), source=image, remove_strands=_options_of(r)["remove_strands"])
+            try:
+                cut = self._cut(image)
+            except CutoutMemoryError as e:  # kept on the views panel until the next upload works or it is dismissed
+                self._safe_run_update(run_id, views_error=str(e).replace(ALWAYS_SAFE_HINT, ""))
+                raise ValueError(str(e).splitlines()[0]) from e
+            cleaned, _ = cutout_mod.clean(cut, source=image, remove_strands=_options_of(r)["remove_strands"])
         else:
             cleaned = image.convert("RGBA")
         run_dir = self.lib.dir(run_id)
@@ -419,7 +618,7 @@ class Service:
             r = self.lib.read(run_id)
             self._require_views_state(r)
             entry = {"source": "upload", "file": f"views/{view}.png", "nobg": f"views/{view}_nobg.png"}
-            return self.lib.update(run_id, views={**(r.get("views") or {}), view: entry})
+            return self.lib.update(run_id, views={**(r.get("views") or {}), view: entry}, views_error=None)
 
     def clear_view(self, run_id: str, view: str) -> dict:
         with self.lock:
@@ -443,11 +642,11 @@ class Service:
             self._views_to_shape(r)
             return self.lib.read(run_id)
 
-    def _cut(self, image):
-        cutter = self._cutter
-        if cutter is None:
-            from .framing import cast_cutout as cutter
-        return cutter(image)
+    def _cut(self, image, memory=None):
+        if self._cutter is not None:
+            return self._cutter(image)
+        from .framing import cast_cutout
+        return cast_cutout(image, roles=self._roles(), memory=memory)
 
     # ---- cutout preparation (CPU, in a background thread of this process) -----------------------
     def _spawn_cutout(self, run_id):
@@ -461,33 +660,56 @@ class Service:
             image.load()
             files = {}
             if cutout_mod.needs_background_removal(image):
-                raw = self._cut(image)
+                memory = {}
+                raw = self._cut(image, memory)
                 raw.save(run_dir / "input_nobg_raw.png")
                 files["nobg_raw"] = "input_nobg_raw.png"
                 cleaned, report = cutout_mod.clean(raw, source=image, remove_strands=_options_of(r)["remove_strands"])
                 from .framing import CAST_REMOVER
                 report["remover"] = CAST_REMOVER
+                if memory:
+                    report["memory"] = memory
             else:
                 cleaned, report = image.convert("RGBA"), {"skipped": "the image already had transparency"}
             cleaned.save(run_dir / "input_nobg.png")
             files["nobg"] = "input_nobg.png"
             with self.lock:
                 r = self.lib.read(run_id)
-                r = self.lib.update(run_id, files={**r["files"], **files}, cutout=report, error=None)
+                r = self.lib.update(run_id, files={**r["files"], **files}, cutout=report, error=None, error_info=None)
                 if _options_of(r)["review_cutout"]:
                     self.lib.update(run_id, state="waiting_cutout")
                 else:  # extra views need the cutout first, even with no review
-                    self._after_cutout(r)
+                    job = self._after_cutout(r)
+                    if (r.get("safe_mode") or {}).get("why") == "auto_retry" and isinstance(job, dict) and "run_id" in job:
+                        self.jobs.move(job["id"], 0)  # an automatic retry runs right away (the user's choice)
         except KeyError:  # the run was deleted meanwhile
             pass
         except Exception as e:
-            self._safe_run_update(run_id, state="failed", error=f"Making the cutout failed. {type(e).__name__}: {e}")
+            tb = traceback.format_exc()
+            with self.lock:
+                if isinstance(e, CutoutMemoryError):
+                    self._memory_failure(run_id, str(e), e.info, tb)
+                else:
+                    self._safe_run_update(run_id, state="failed", error=f"Making the cutout failed. {type(e).__name__}: {e}",
+                                          error_info=None, failed_job=None, failed_step="cutout")
+        finally:
+            with self.lock:
+                if self._safe_running == run_id:
+                    self._safe_running = None
 
     def _recover_cutouts(self):
-        """Closing the app during cutout preparation ends the thread: start it again."""
+        """Closing the app during cutout preparation ends the thread: start it again. A Safe-mode cast waits its turn."""
         for entry in self.lib.list():
             if entry["state"] == "preparing":
-                self._spawn_cutout(entry["id"])
+                try:
+                    safe = self.lib.read(entry["id"]).get("safe_mode")
+                except KeyError:
+                    continue
+                if safe:
+                    with self.lock:
+                        self._queue_safe_cutout(entry["id"])
+                else:
+                    self._spawn_cutout(entry["id"])
 
     # ---- public: reviews ----------------------------------------------------------------------
     def cutout_info(self, run_id: str) -> dict:
@@ -570,12 +792,18 @@ class Service:
         seed = seed if seed is not None else _new_seed()
         self.lib.update(run_id, input=image_rel, state="queued")
         self.lib.make_thumb(run_id, image_rel)
+        always_safe = bool(self._memory_settings().get("safe_mode_always"))
         r = self.lib.update(run_id, files={**self.lib.read(run_id)["files"], "thumb": "thumb.png"},
-                            pending_cast={"seed": seed, "batch_id": batch_id})
+                            pending_cast={"seed": seed, "batch_id": batch_id},
+                            safe_mode={"why": "always", "at": _now()} if always_safe else None,
+                            safe_note=None, error_info=None, failed_job=None, failed_step=None)
         opts = _options_of(r)
-        if opts["review_cutout"] or opts["extra_views"]:
+        if always_safe or opts["review_cutout"] or opts["extra_views"]:
             self.lib.update(run_id, state="preparing")
-            self._spawn_cutout(run_id)
+            if always_safe:
+                self._queue_safe_cutout(run_id)  # waits until the 3D models are out of memory
+            else:
+                self._spawn_cutout(run_id)
             return None
         return self._shape_job(r, image_rel, seed, batch_id)
 
@@ -584,6 +812,8 @@ class Service:
                   "remove_strands": _options_of(recipe)["remove_strands"], "cutout_ready": cutout_ready, **CAST_DEFAULTS}
         if views:
             params["views"] = views
+        if recipe.get("safe_mode"):
+            params["safe_mode"] = True
         self.lib.update(recipe["id"], state="queued")
         return self.jobs.add("cast_mv" if views else "cast", recipe["id"], params, batch_id=batch_id, label=recipe["prompt"] or "uploaded image")
 
@@ -871,6 +1101,8 @@ class Service:
 
     def retry_job(self, job_id: str):
         with self.lock:
+            if self.jobs.get(job_id).get("superseded"):
+                raise ValueError("this job was already retried in safe mode")
             job = self.jobs.retry(job_id)
             self._set_run_state(job["run_id"], "queued")
             return job
@@ -894,7 +1126,7 @@ class Service:
             snap = self.jobs.snapshot()
             running = next((j for j in snap["jobs"] if j["state"] in ("running", "gpu_busy")), None)
             return {"paused": snap["paused"], "worker": self.worker.info(), "current": running,
-                    "queued": sum(j["state"] == "queued" for j in snap["jobs"])}
+                    "queued": sum(j["state"] == "queued" for j in snap["jobs"]), "notices": list(self._notices)}
 
     def queue(self) -> dict:
         return self.jobs.snapshot()

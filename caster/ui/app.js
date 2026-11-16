@@ -192,6 +192,10 @@ function renderSettings(d) {
   const p = d.comfy.problems;
   statusLines($("#set-comfy-status"), p.length ? p.map((x) => ["warn", esc(x)]) : [["ok", "Ready for Extra views and Solid windows."]]);
 
+  const mem = d.memory || {};
+  $("#set-safe-always").checked = !!mem.safe_mode_always;
+  $("#set-auto-retry").value = mem.auto_safe_retry || "batches";
+
   $("#set-log").textContent = d.log_file;
   $("#set-version").textContent = state.info ? `Caster.Ink ${state.info.version}` : "";
 }
@@ -207,6 +211,14 @@ async function saveSetting(key, value) {
   if (key === "library_dir" && d.library.in_use !== before) libraryChanged(d.library.in_use);
 }
 
+async function saveMemory(key, value) {
+  const d = await act(() => post("/api/machine-settings", { changes: { [key]: value } }), "Saved");
+  if (!d) { if (state.machine) renderSettings(state.machine); return; }  // refused: show what is really stored
+  state.machine = d;
+  changed("settings", d);
+  renderSettings(d);
+}
+
 function libraryChanged(root) {
   // Everything shown so far belongs to the old library.
   if (state.info) state.info.library = root;
@@ -218,6 +230,8 @@ function libraryChanged(root) {
 
 function bindSettings() {
   $("#settings-btn").addEventListener("click", () => showTab("settings"));
+  $("#set-safe-always").addEventListener("change", (e) => saveMemory("safe_mode_always", e.target.checked));
+  $("#set-auto-retry").addEventListener("change", (e) => saveMemory("auto_safe_retry", e.target.value));
   const screen = $("#screen-settings");
   screen.addEventListener("click", async (e) => {
     const open = e.target.closest("[data-open]");
@@ -285,6 +299,10 @@ async function pollStatus() {
       text.textContent = `Ready · ${{ concepts: "concept", views: "views" }[s.worker.family] || "3D"} model loaded (frees the GPU after a minute idle)`;
     }
   }
+  // Automatic Safe-mode retries: a toast for each one that happened since this page was opened.
+  const notices = s.notices || [];
+  if (state.noticeSeen === undefined) state.noticeSeen = notices.reduce((m, x) => Math.max(m, x.id), 0);
+  for (const x of notices) if (x.id > state.noticeSeen) { toast(x.text); state.noticeSeen = x.id; }
   const n = s.queued + (cur ? 1 : 0);
   const count = $("#queue-count");
   count.textContent = n;
@@ -473,6 +491,10 @@ async function refreshRun() {
   $("#run-note").textContent = run.note || "";
   $("#run-error").classList.toggle("hidden", run.state !== "failed");
   $("#run-error").textContent = run.error || "";
+  $("#run-safe").classList.toggle("hidden", !run.safe_mode);
+  $("#run-safe-note").classList.toggle("hidden", !run.safe_note);
+  $("#run-safe-note").textContent = run.safe_note || "";
+  renderRunErrorActions(run);
 
   const job = activeJob(run);
   renderProgress(job);
@@ -481,6 +503,30 @@ async function refreshRun() {
   renderViews(run, job);
   renderShells(run);
   renderResult(run);
+}
+
+/* A failed cast's buttons (2026-11-16). Retry: the failed step again. Retry in safe mode: only after running out of
+   memory where Safe mode can help (caster/service.py _memory_failure sets error_info.safe_possible). The report and
+   the Discord invite: only when Safe mode was already tried and still failed. */
+function renderRunErrorActions(run) {
+  const failed = run.state === "failed", info = run.error_info || {};
+  const canRetry = failed && !!(run.failed_job || run.failed_step);
+  const safe = failed && !!info.safe_possible, report = failed && !!info.report;
+  $("#run-error-actions").classList.toggle("hidden", !(canRetry || safe || report));
+  $("#run-retry").classList.toggle("hidden", !canRetry);
+  $("#run-retry-safe").classList.toggle("hidden", !safe);
+  $("#run-open-memory").classList.toggle("hidden", !safe);
+  $("#run-report").classList.toggle("hidden", !report);
+  $("#run-report").textContent = report ? `Show the report in Explorer: ${info.report}` : "";
+  $("#run-invite").classList.toggle("hidden", !report);
+}
+async function retryRun(safe) {
+  const id = state.current;
+  if (await act(() => post(`/api/runs/${encodeURIComponent(id)}/retry`, { safe }), safe ? "Retrying in safe mode" : "Retrying")) refreshRun();
+}
+function openMemorySettings() {
+  showTab("settings");
+  setTimeout(() => $("#set-memory").scrollIntoView({ block: "start", behavior: "smooth" }), 100);
 }
 
 function renderProgress(job) {
@@ -573,6 +619,11 @@ function renderCutout(run) {
   $("#cutout-wrap").classList.toggle("hidden", !show);
   if (!show) { cut.runId = null; return; }
   const ready = run.state === "waiting_cutout";
+  const review = !!(run.options && run.options.review_cutout);  // without the review the cutout is only being prepared
+  $("#cutout-title").textContent = review ? "Review the cutout" : "Making the cutout";
+  $("#cutout-hint").textContent = review ? "Nothing has used the GPU yet. The shape is built from exactly what you see here."
+    : run.safe_mode ? "Safe mode: the cutout is made once the 3D models are out of memory, then the cast goes on by itself."
+    : "The cast goes on by itself once the cutout is ready.";
   $("#cutout-busy").classList.toggle("hidden", ready);
   $("#cutout-work").classList.toggle("hidden", !ready);
   if (ready && cut.runId !== run.id) { cut.runId = run.id; loadCutout(run); }
@@ -672,6 +723,8 @@ function renderViews(run, job) {
   const show = run.state === "waiting_views";
   $("#views-wrap").classList.toggle("hidden", !show);
   if (!show) return;
+  $("#views-error").classList.toggle("hidden", !run.views_error);  // an upload's cutout ran out of memory
+  $("#views-error-text").textContent = run.views_error || "";
   const have = run.views || {};
   const slots = viewSlots(run);
   if (changed("views", [run.id, have, slots])) {
@@ -905,8 +958,9 @@ async function refreshQueue() {
 /* A run whose cutout is being made (state "preparing") has no queue job, so without this row it would only show up
    under Finished, through its concepts job. */
 function cutoutRow(r) {
+  const sub = r.safe_mode ? "safe mode · makes the cutout (CPU) once the 3D models are out of memory" : "making the cutout (CPU)";
   return `<div class="job"><span class="job-kind">Cutout</span>
-    <div class="job-main"><div class="job-label">${esc(runTitle(r))}</div><div class="job-sub">making the cutout (CPU)</div></div>
+    <div class="job-main"><div class="job-label">${esc(runTitle(r))}${r.safe_mode ? ' <span class="tag tag-safe">Safe mode</span>' : ""}</div><div class="job-sub">${sub}</div></div>
     <div class="job-actions"><button class="link" data-open="${esc(r.id)}">Open</button></div></div>`;
 }
 
@@ -940,7 +994,7 @@ function jobRow(j, where, i = 0, n = 0, extra = "") {
   else sub.push([j.params.step, `seed ${j.params.seed}`].filter(Boolean).join(" · "));
   if (j.batch_id) sub.push(`batch ${j.batch_id}${j.params.auto_pick ? " (auto-pick)" : ""}`);
   if (where === "now") sub.push(j.state === "gpu_busy" ? `waiting: GPU ${j.gpu_reason}` : stageText(j));
-  if (j.state === "failed") sub.push(`failed: ${(j.error || "").split("\n")[0]}`);
+  if (j.state === "failed") sub.push(`${j.superseded ? "failed, retried in safe mode" : "failed"}: ${(j.error || "").split("\n")[0]}`);
   if (j.state === "cancelled") sub.push("cancelled");
   if (j.state === "done" && j.finished) sub.push(`finished ${fmtDate(j.finished)}`);
   const acts = extra ? [extra] : [];
@@ -949,10 +1003,11 @@ function jobRow(j, where, i = 0, n = 0, extra = "") {
     acts.push(`<button class="btn btn-sm" data-move="${j.id}" data-to="${i + 1}" ${i === n - 1 ? "disabled" : ""} title="Move down">↓</button>`);
   }
   if (where !== "done") acts.push(`<button class="btn btn-sm" data-cancel="${j.id}">Cancel</button>`);
-  if (j.state === "failed" || j.state === "cancelled") acts.push(`<button class="btn btn-sm" data-retry="${j.id}">Retry</button>`);
+  if ((j.state === "failed" || j.state === "cancelled") && !j.superseded) acts.push(`<button class="btn btn-sm" data-retry="${j.id}">Retry</button>`);
   acts.push(`<button class="link" data-open="${esc(j.run_id)}">Open</button>`);
+  const safeTag = j.params.safe_mode ? ' <span class="tag tag-safe">Safe mode</span>' : "";
   return `<div class="job"><span class="job-kind">${kind}</span>
-    <div class="job-main"><div class="job-label">${esc(j.label || "(untitled)")}</div><div class="job-sub">${esc(sub.join(" · "))}</div></div>
+    <div class="job-main"><div class="job-label">${esc(j.label || "(untitled)")}${safeTag}</div><div class="job-sub">${esc(sub.join(" · "))}</div></div>
     <div class="job-actions">${acts.join("")}</div></div>`;
 }
 
@@ -960,6 +1015,15 @@ function jobRow(j, where, i = 0, n = 0, extra = "") {
 function bind() {
   bindChoices();
   bindSettings();
+  $("#run-retry").addEventListener("click", () => retryRun(false));
+  $("#run-retry-safe").addEventListener("click", () => retryRun(true));
+  $("#run-open-memory").addEventListener("click", openMemorySettings);
+  $("#run-report").addEventListener("click", () => act(() => post(`/api/runs/${encodeURIComponent(state.current)}/report/reveal`)));
+  // The invite opens in the default browser through the server (caster/service.py open_invite), never in this window.
+  $("#run-invite").addEventListener("click", (e) => { e.preventDefault(); act(() => post("/api/open-invite"), "Opened in your browser"); });
+  $("#views-error-dismiss").addEventListener("click", async () => {
+    if (await act(() => post(`/api/runs/${encodeURIComponent(state.current)}/views-error/dismiss`))) refreshRun();
+  });
   $$(".tab").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
   $("#style-chips").addEventListener("click", (e) => {
     const b = e.target.closest(".chip"); if (!b) return;
