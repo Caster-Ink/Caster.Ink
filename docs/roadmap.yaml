@@ -10,7 +10,7 @@
 #   after:     a timing condition in plain words
 #   source:    the project note the item came from
 # tests/test_roadmap.py checks this file.
-updated: 2026-11-14
+updated: 2026-11-15
 
 areas: [app, ui, website, release, linux]
 
@@ -18,22 +18,6 @@ phases:
   - id: now
     name: Now
     items:
-      # --- needs a GPU run ---
-      - id: w2-real-recordings
-        title: "Website demo W2: real recordings"
-        area: website
-        status: in-progress
-        needs: [gpu-ok]
-        source: caster-website-plan.md
-        notes: >-
-          Built and checked on fake tapes. Still to record: prompt to model (re-record), cactus concept to model,
-          the Blender round trip (a script flattens the cactus base; shown to the owner before it runs), a batch of
-          war hammer, stone well and treasure chest, and the vintage sports car with Extra views and Solid windows.
-          Includes updating the demo's copy of the styles (per-style start). A GPU OK is needed before EACH
-          recording. Worked on in a separate session.
-        open_questions:
-          - Which library casts go in the demo first, and when do fresh showcase casts get made?
-
       # --- needs a hand test in the real window ---
       - id: window-real-window-checks
         title: "Window: remembered switches in the real window, display scaling other than 100%"
@@ -150,32 +134,23 @@ phases:
         source: caster-website-plan.md
         notes: recordings/ is git-ignored until then; the final tapes need a .gitignore exception.
 
-      - id: w3-research
-        title: "Website W3: research"
-        area: website
-        status: open
-        source: caster-website-plan.md
-        notes: >-
-          Reading only. Payment services (fees, sales tax, custom amount with a $25 preset, a "No thanks" path,
-          delivering pre-release builds); the Hunyuan usage cap wording for the FAQ; a list of questions about the
-          hosting server.
-        open_questions:
-          - Which payment service, and how do pre-release builds reach supporters?
-          - Hosting server setup (web server, HTTPS, how the folder is uploaded, Umami)?
-          - Model licence handling, once the current licence texts are checked?
-
       - id: w4-site-pages
         title: "Website W4: site pages"
         area: website
-        status: open
+        status: in-progress
         depends_on: [w3-research]
         source: caster-website-plan.md
         notes: >-
           Home (demo at the top, supporters ticker under it, FAQ near the bottom), Download with the pay box,
-          Support, News, Roadmap and Supporters, in the app's look.
+          Support, News, Roadmap and Supporters, in the app's look. First pass built 2026-11-15: every page works in
+          the dev build, and the demo is hidden in the EU, the UK and South Korea. The page text waits for the owner's
+          review; the payment link, the Discord invite and analytics are switched off until they exist.
         open_questions:
           - Is zero a valid amount in the pay box, or is "No thanks" the only free path?
           - "Names file for the ticker: where it lives on the server, its format, and how it gets edited?"
+          - >-
+            Hosting server setup (web server, HTTPS, how the folder is uploaded, Umami)? The owner is asking the
+            server's owner the 16 questions in docs/w3-research.md (moved here from W3, 2026-11-15).
 
       - id: roadmap-web-page
         title: Roadmap page on caster.ink
@@ -186,6 +161,24 @@ phases:
         notes: Part of W4. Waits on the owner's description of the layout; nothing designed or built yet.
         open_questions:
           - Which items are shown publicly? (Decide together with the layout.)
+
+      - id: prerelease-updates-licence-key
+        title: Pre-release updates for supporters, by licence key
+        area: release
+        status: open
+        needs: [decision]
+        source: caster-website-plan.md
+        notes: >-
+          Chosen 2026-11-15; payments moved to Stripe Managed Payments on 2026-11-16. After a Stripe payment, a small
+          update service on the hosting server creates a licence key (from Stripe's payment webhook) and gives it to
+          the supporter. In Caster.Ink's Settings they enter it and switch on "pre-release updates" (off by default).
+          The app then asks the update service, which checks the key and sends the latest pre-release build, fetched
+          from the private repo with a token that stays on the server. One key can be switched off on its own. Part
+          of website plan step W6.
+        open_questions:
+          - How does the key reach the supporter? (Stripe's receipt can't carry it.)
+          - Will the hosting server run the small update service? (Question 11 for the server's owner.)
+          - 'What is a "build": a source snapshot, or a packaged installer?'
 
       - id: w5-docs
         title: "Website W5: full docs"
@@ -385,3 +378,30 @@ phases:
         status: done
         source: github-release-prep.md
         notes: Date not recorded. Checked 2026-11-13 in README.md.
+
+      - id: w2-real-recordings
+        title: "Website demo W2: real recordings"
+        area: website
+        status: done
+        done: 2026-11-15
+        source: caster-website-plan.md
+        notes: >-
+          All workflows recorded on the real models and switched into the demo (site/demo-src/tapes.json): prompt to
+          model (barrel), image to model with reviews (cactus), Extra views and Solid windows (sports car), batch
+          (Hand-painted hammer, well and chest), the Blender round trip (cactus with a flat base) and free roam
+          (all 8 Library casts, print check, exports). Every tour clicks through in the dev build; the phone view
+          shows 5 models. The chest's first, failed cast is cut from the demo at build time, and each workflow's
+          Library hides casts deleted since it was recorded. Built size about 487 MB. Not committed yet.
+
+      - id: w3-research
+        title: "Website W3: research"
+        area: website
+        status: done
+        done: 2026-11-15
+        source: caster-website-plan.md
+        notes: >-
+          Report in docs/w3-research.md. Decided by the owner: Stripe Managed Payments (changed from Lemon Squeezy
+          on 2026-11-16); pre-release builds by
+          licence key (item prerelease-updates-licence-key); the demo's Hunyuan3D models and downloads are hidden in
+          the EU, the UK and South Korea, with a note that more regions are coming (the hosting server can tell a
+          visitor's country). The hosting questions moved to W4.
