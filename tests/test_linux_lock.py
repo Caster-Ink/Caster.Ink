@@ -20,6 +20,8 @@ def test_the_linux_lock_has_the_windows_versions_and_the_tested_qt_set():
     linux = m.pins(m.LINUX_LOCK.read_text(encoding="utf-8"))
     assert m.compare(windows, linux) == []
     assert linux["torch"] == "2.5.1+cu124" and linux["pyqt6"] == "6.12.1"
+    # one OpenCV only, so every build has the same cv2 folder (both variants write it)
+    assert "opencv-python" not in linux and linux["opencv-python-headless"] == windows["opencv-python-headless"]
 
 
 def test_every_linux_package_is_pinned_with_hashes():

@@ -27,6 +27,10 @@ WINDOWS_ONLY = {"pythonnet", "clr-loader", "msvc-runtime", "pyreadline3"}
 # Asked for by a package on Linux only, left out (the user's choice, 2026-11-17): huggingface_hub wants hf-xet on
 # x86_64; Windows ("AMD64") never gets it, so without it huggingface_hub downloads by plain HTTP on both systems.
 LEAVE_OUT = {"hf-xet"}
+# In the Windows lock but left out on Linux (the user's choice, 2026-11-17): opencv-python and opencv-python-headless
+# both install the same cv2 folder, so whichever is written last wins, and that differed between two builds (one
+# AppImage build then failed: the window variant needs libxcb). Linux keeps only the headless one, same version.
+LINUX_LEFT_OUT = {"opencv-python"}
 # The Linux window (pyproject.toml's Linux lines), at the versions tests/test_window_qt.py ran with.
 LINUX_ONLY = {"pyqt6": "6.12.1", "pyqt6-qt6": "6.12.0", "pyqt6-sip": "13.13.1", "pyqt6-webengine": "6.140.1",
               "pyqt6-webengine-qt6": "6.140.0", "qtpy": "2.4.3"}
@@ -48,7 +52,7 @@ def pins(text: str) -> dict:
 
 
 def wanted(windows: dict) -> dict:
-    out = {n: v for n, v in windows.items() if n not in WINDOWS_ONLY}
+    out = {n: v for n, v in windows.items() if n not in WINDOWS_ONLY | LINUX_LEFT_OUT}
     out.update(LINUX_ONLY)
     return out
 
@@ -57,7 +61,7 @@ def compare(windows: dict, linux: dict) -> list:
     """Problems: a shared package with another version, a Windows-only package present, a Linux-only one missing."""
     problems = [f"{n}: Windows {v}, Linux {linux[n]}" for n, v in windows.items() if n in linux and linux[n] != v]
     problems += [f"{n}: Windows only, but in the Linux lock" for n in WINDOWS_ONLY if n in linux]
-    problems += [f"{n}: left out on purpose, but in the Linux lock" for n in LEAVE_OUT if n in linux]
+    problems += [f"{n}: left out on purpose, but in the Linux lock" for n in LEAVE_OUT | LINUX_LEFT_OUT if n in linux]
     problems += [f"{n}: missing from the Linux lock" for n in wanted(windows) if n not in linux]
     problems += [f"{n}: {linux.get(n)} instead of the tested {v}" for n, v in LINUX_ONLY.items()
                  if n in linux and linux[n] != v]
@@ -71,8 +75,10 @@ def main(argv) -> int:
         inp = Path(tmp) / "in.txt"
         inp.write_text("".join(f"{n}=={v}\n" for n, v in sorted(wanted(windows).items())), encoding="utf-8")
         cmd = [uv, "pip", "compile", str(inp), "--python-version", "3.10", "--python-platform", PLATFORM,
-               "--generate-hashes", "--emit-index-url", "--no-header", "--system-certs", *INDEXES,
-               *[a for n in sorted(LEAVE_OUT) for a in ("--no-emit-package", n)],
+               # --no-annotate: no "# via" lines; they named the temporary input file by its full path, which holds
+               # the user's folder name (found in a published lock on 2026-11-17).
+               "--generate-hashes", "--emit-index-url", "--no-header", "--no-annotate", "--system-certs", *INDEXES,
+               *[a for n in sorted(LEAVE_OUT | LINUX_LEFT_OUT) for a in ("--no-emit-package", n)],
                "-o", str(Path(tmp) / "out.txt")]
         done = subprocess.run(cmd, capture_output=True, text=True)
         if done.returncode != 0:
@@ -80,8 +86,8 @@ def main(argv) -> int:
             return done.returncode
         body = (Path(tmp) / "out.txt").read_text(encoding="utf-8")
     header = ("# Linux packages of the Caster.Ink AppImage, made by packaging/linux/make_linux_lock.py from\n"
-              "# installer/requirements.lock (same versions; Windows-only packages and hf-xet left out; the Qt\n"
-              "# window added).\n"
+              "# installer/requirements.lock (same versions; Windows-only packages, hf-xet and opencv-python left\n"
+              "# out, opencv-python-headless kept; the Qt window added).\n"
               f"# Platform {PLATFORM}, Python 3.10. Installed by packaging/linux/build.sh with --no-deps.\n")
     LINUX_LOCK.write_text(header + body, encoding="utf-8", newline="\n")
     linux = pins(body)

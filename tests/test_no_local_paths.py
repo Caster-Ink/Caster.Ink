@@ -16,7 +16,9 @@ SKIP_DIRS = {
 SKIP_PATHS = {ROOT / "spike" / "results", ROOT / "recordings", ROOT / "site" / "public" / "demo",ROOT / "branding" / "logo" / "rollback-2026-11-10",
               ROOT / "packaging" / "linux" / "downloads"}
 TEXT_SUFFIXES = {".py", ".js", ".mjs", ".ts", ".json", ".jsonl", ".md", ".mdx", ".toml", ".txt", ".html", ".css",
-                 ".astro", ".yml", ".yaml", ".cfg", ".ini", ".gitignore", ".gitmodules"}
+                 ".astro", ".yml", ".yaml", ".cfg", ".ini", ".gitignore", ".gitmodules",
+                 # added 2026-11-17, after a lock file with the user's folder name was published unnoticed
+                 ".lock", ".ps1", ".sh", ".desktop", ".iss", ".pyw", "Dockerfile", "AppRun"}
 NEUTRAL = "Users\\you\\Caster.Ink"
 # A drive path into a user profile or this project's own folder, with single or doubled backslashes or slashes.
 LOCAL = re.compile(r"[A-Za-z]:(?:\\\\|\\|/)+(?:Users|eden)\b[^\s\"'`]*", re.IGNORECASE)
@@ -51,8 +53,16 @@ def test_the_checker_itself():
     assert not problems_in("%APPDATA%\\Caster.Ink and models\\hf", "bob") and not problems_in("Bobcat", "bob")
 
 
+# The user tests/linux/Dockerfile creates. Inside that container it is "the user name", but it is the test image's
+# own name and is written in the repo on purpose (the owner's choice, 2026-11-17): only the name check is skipped for
+# it; the local-path check still runs.
+CONTAINER_TEST_USERS = {"castertest"}
+
+
 def test_no_local_paths_or_user_name_in_published_files():
     user = getpass.getuser()
+    if user in CONTAINER_TEST_USERS:
+        user = ""
     bad = {}
     for p in published_files():
         try:
