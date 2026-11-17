@@ -14,20 +14,24 @@ refs/main is written here once all of a repo's files are in place. The vendored 
 repo without naming a revision, which loads the revision refs/main names (the user's choice, 2026-11-16).
 
 Files are fetched with the standard library, straight to their place: a download in progress is <file>.part, and
-running again continues it. Every finished file is checked against the manifest's size and SHA-256 before it gets
+running again continues it. A download host can have several server addresses of very different speed, so the
+downloader picks the address itself and moves a slow download to a faster one (see Addresses). Every finished file is checked against the manifest's size and SHA-256 before it gets
 its real name. Nothing here runs unless something calls run(): the app itself stays offline (config.setup_env).
 
 The download runs in its own process (caster/download_worker.py), started by Downloader below through
 start_in_job, so it stops when Caster.Ink closes and can be stopped (paused) at any time.
 """
 import hashlib
+import http.client
 import json
 import os
+import random
+import socket
+import ssl
 import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
+import urllib.parse
 from pathlib import Path
 
 MANIFEST = Path(__file__).with_name("models_manifest.json")
@@ -124,19 +128,130 @@ def status(models_dir: Path, optional=(), manifest: dict = None) -> dict:
     return {"models_dir": str(models_dir), "ready": ready, "bytes": total, "missing_bytes": missing, "models": models}
 
 
+class Addresses:
+    """Which of a host's server addresses to download from.
+
+    Measured 2026-11-16: Hugging Face's download host had 13 addresses, and from the development network two of
+    them gave about 1.5 MB/s while the other eleven gave 11-19 MB/s. A program normally keeps reaching the same
+    address for a while, so a whole 20 GB download was either fast or slow. So the downloader connects to an address
+    it picks itself, measures each connection every WINDOW_S seconds, tries up to PROBE addresses of a host, and
+    moves to a faster one (continuing the file where it stopped). What it learned lasts for the process, so later
+    files start on the best address."""
+
+    WINDOW_S = 8.0               # how long a connection is measured before a decision
+    PROBE = 3                    # addresses of one host that get measured before settling
+    FASTER = 1.5                 # move to a measured address only if it was this many times faster
+    MIN_REMAINING = 32 * 2**20   # don't bother moving for the last few megabytes of a file
+
+    def __init__(self):
+        self.rates = {}    # host -> {address: bytes per second, as last measured}
+        self._next = {}    # host -> the address the next connection should use
+
+    def choose(self, host: str, addresses: list) -> str:
+        wanted = self._next.pop(host, None)
+        if wanted in addresses:
+            return wanted
+        known = {a: r for a, r in self.rates.get(host, {}).items() if a in addresses}
+        if known:
+            return max(known, key=known.get)
+        return random.choice(addresses)
+
+    def measured(self, host: str, address: str, rate: float, addresses: list, remaining: int) -> bool:
+        """Record this connection's speed. True means: close it and connect again (choose() then gives the new
+        address)."""
+        known = self.rates.setdefault(host, {})
+        first = address not in known
+        known[address] = rate
+        if first:
+            print(f"[download] {host} at {address}: {rate / 2**20:.1f} MB/s", flush=True)
+        if remaining < self.MIN_REMAINING:
+            return False
+        untried = [a for a in addresses if a not in known]
+        if untried and len(known) < self.PROBE:
+            target = random.choice(untried)
+        else:
+            target = max(known, key=known.get)
+            if target == address or known[target] < self.FASTER * rate:
+                return False
+        print(f"[download] {host}: moving from {address} ({rate / 2**20:.1f} MB/s) to {target}", flush=True)
+        self._next[host] = target
+        return True
+
+
+_addresses = Addresses()
+_clock = time.monotonic
+
+
+class _Response:
+    """One open download: .status, .read(n), and where it comes from (.host, .peer, .addresses)."""
+
+    def __init__(self, response, connection, host, peer, addresses):
+        self._response, self._connection = response, connection
+        self.status, self.host, self.peer, self.addresses = response.status, host, peer, addresses
+
+    def read(self, n: int) -> bytes:
+        return self._response.read(n)
+
+    def close(self) -> None:
+        self._connection.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+def _resolve(host: str, port: int) -> list:
+    found = []
+    for info in socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP):
+        if info[4][0] not in found:
+            found.append(info[4][0])
+    return found
+
+
 def _open(url: str, start: int):
+    """GET `url` from byte `start`, following redirects, on a server address picked by `_addresses`."""
     headers = {"User-Agent": USER_AGENT}
     if start:
         headers["Range"] = f"bytes={start}-"
-    return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60)
+    for _ in range(6):
+        parts = urllib.parse.urlsplit(url)
+        if parts.scheme != "https" or not parts.hostname:
+            raise DownloadError(f"not an https address: {url}")
+        host, port = parts.hostname, parts.port or 443
+        addresses = _resolve(host, port)
+        peer = _addresses.choose(host, addresses)
+        raw = socket.create_connection((peer, port), timeout=60)
+        try:
+            sock = ssl.create_default_context().wrap_socket(raw, server_hostname=host)  # checked against the name
+        except BaseException:
+            raw.close()
+            raise
+        connection = http.client.HTTPSConnection(host, port, timeout=60)
+        connection.sock = sock
+        connection.request("GET", (parts.path or "/") + ("?" + parts.query if parts.query else ""), headers=headers)
+        response = connection.getresponse()
+        if response.status in (301, 302, 303, 307, 308) and response.getheader("Location"):
+            url = urllib.parse.urljoin(url, response.getheader("Location"))
+            connection.close()
+            continue
+        if response.status >= 400:
+            connection.close()
+            raise DownloadError(f"{host} answered {response.status} {response.reason}")
+        return _Response(response, connection, host, peer, addresses)
+    raise DownloadError(f"too many redirects for {url}")
 
 
-def fetch(url: str, dest: Path, size: int, sha256: str, opener=_open, progress=None) -> None:
+def fetch(url: str, dest: Path, size: int, sha256: str, opener=None, progress=None) -> None:
     """Download one file to `dest`, continuing a .part file left by an earlier run, and check it.
 
     `opener(url, start)` returns a response with .status and .read(n); start > 0 asks for the rest of the file from
-    that byte on. `progress(n)` is called with each number of new bytes. Raises DownloadError; a file that doesn't
-    match the manifest is deleted first, so the next run starts it again."""
+    that byte on. A response that also says where it comes from (.host, .peer, .addresses) is measured, and a slow
+    one is closed and reopened on another address (see Addresses). `progress(n)` is called with each number of new
+    bytes. Raises DownloadError; a file that doesn't match the manifest is deleted first, so the next run starts it
+    again."""
+    opener = opener or _open
     dest = Path(dest)
     part = dest.with_name(dest.name + ".part")
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -150,11 +265,14 @@ def fetch(url: str, dest: Path, size: int, sha256: str, opener=_open, progress=N
             for block in iter(lambda: f.read(CHUNK), b""):
                 digest.update(block)
     try:
-        if have < size:
+        while have < size:
+            move = False
             response = opener(url, have)
             with response:
                 if have and getattr(response, "status", 206) != 206:  # the server sent the whole file again
                     have, digest = 0, hashlib.sha256()
+                peer = getattr(response, "peer", None)
+                window_start, window_bytes = _clock(), 0
                 with open(part, "ab" if have else "wb") as f:
                     while True:
                         block = response.read(CHUNK)
@@ -163,13 +281,22 @@ def fetch(url: str, dest: Path, size: int, sha256: str, opener=_open, progress=N
                         f.write(block)
                         digest.update(block)
                         have += len(block)
+                        window_bytes += len(block)
                         if progress:
                             progress(len(block))
-    except urllib.error.HTTPError as e:
-        raise DownloadError(f"{url} answered {e.code} {e.reason}") from e
-    except (urllib.error.URLError, OSError) as e:
-        reason = getattr(e, "reason", None) or e
-        raise DownloadError(f"couldn't download {dest.name}: {reason}") from e
+                        now = _clock()
+                        if peer and now - window_start >= _addresses.WINDOW_S:
+                            if _addresses.measured(response.host, peer, window_bytes / (now - window_start),
+                                                   response.addresses, size - have):
+                                move = True
+                                break
+                            window_start, window_bytes = now, 0
+            if not move:
+                break  # the server finished (or cut the file short: the check below catches that)
+    except DownloadError:
+        raise
+    except (OSError, http.client.HTTPException) as e:  # no connection, a timeout, a broken transfer
+        raise DownloadError(f"couldn't download {dest.name}: {e}") from e
     if have != size or digest.hexdigest() != sha256:
         part.unlink(missing_ok=True)
         what = f"{have:,} bytes instead of {size:,}" if have != size else "its SHA-256 is different"

@@ -29,13 +29,47 @@ This is a personal project, built and tested on one machine. Read this list befo
 - **Memory for a cast.** Measured on the development machine (32 GB of RAM, one image): the 3D models used about
   18-22 GB, and removing the background about 8.6 GB more when both ran at once. This is one measurement, not a
   tested minimum. Safe mode in Settings keeps the two apart.
-- **Python 3.10** exactly, and [uv](https://docs.astral.sh/uv/) to install the packages.
-- **About 37 GB of disk space** for the model weights, plus room for your library.
-- **Visual Studio 2022 Build Tools (C++)** and the **CUDA Toolkit 12.4**, to build two small Hunyuan3D extensions.
+- **Disk space:** about 20 GB for the models (the size the setup screen shows; 4.6 GB more for Hunyuan3D-2mv,
+  which Extra views uses), about 5 GB for the Python packages, plus room for your library.
 - **Extra views and Solid windows only:** ComfyUI with the ComfyUI-GGUF custom node and the Qwen-Image-Edit 2511
   files listed below, and about 18 GB of free RAM while they run.
+- **Installing from source only:** **Python 3.10** exactly, [uv](https://docs.astral.sh/uv/), and **Visual Studio
+  2022 Build Tools (C++)** with the **CUDA Toolkit 12.4** to build two small Hunyuan3D extensions. The setup
+  program needs none of these.
 
 ## Install
+
+There are two ways. The setup program is for using Caster.Ink; installing from source is for working on it.
+
+### With the setup program (Windows)
+
+The setup program isn't published yet. To make one, follow `installer\README.md`; it needs a working install from
+source on the computer that builds it. The result is `dist\CasterInk-Setup-<version>.exe`, about 51 MB.
+
+1. **Run the setup program.** It installs for your user only, without administrator rights, into
+   `%LOCALAPPDATA%\Programs\Caster.Ink` unless you choose another folder. It isn't signed yet, so Windows
+   SmartScreen may warn about it. If the Microsoft Visual C++ runtime is missing, setup installs it, and Windows
+   asks for permission for that one step.
+2. **Setup downloads the Python packages** (about 3.2 GB, about 5 GB once installed) into the install folder. If
+   that stops, for example without internet, run the setup program again: it continues.
+3. **Start Caster.Ink from the Start menu.** The first time, it opens on a setup screen: read and accept the
+   licences, check the models folder, and download the models (about 20 GB; tick Hunyuan3D-2mv for Extra views).
+   You can pause, resume, or close Caster.Ink in the middle: the next start continues where it stopped. Every file
+   is checked against the version Caster.Ink was tested with.
+
+Your library, the models and the log go into the install folder, next to the program files (`library\`,
+`models\`, `logs\`). Settings can point the library and the models somewhere else.
+
+**Uninstall** from Windows Settings, Apps, Installed apps. It removes the program files and the Python packages.
+It leaves `library\`, `models\` and `logs\` in the install folder and your settings in `%APPDATA%\Caster.Ink`,
+and says so at the end. Delete those yourself if you don't want them any more.
+
+Tested on the development machine only (2026-11-16): a silent install, a concept run and a cast in the installed
+copy, a real download of four models (1.05 GB) through the setup screen, and the uninstall. Not tested: the setup
+program's own pages, the Visual C++ runtime step, a computer without the developer tools, and a full 20 GB model
+download.
+
+### From source
 
 All commands run in PowerShell from the project folder.
 
@@ -69,20 +103,20 @@ Push-Location vendor\Hunyuan3D-2GP\hy3dgen\texgen\differentiable_renderer; & $py
 These steps follow the Hunyuan3D-2GP README. The exact commands used on the development machine were not
 written down at the time, so if a step fails, that README is the reference.
 
-**4. Download the models.** Caster.Ink works offline. To let it download what's missing, start it once with
-downloads allowed:
+**4. Download the models.** Start Caster.Ink:
 
 ```powershell
-$env:CASTER_ONLINE = "1"
 .venv\Scripts\python.exe -m caster
 ```
 
-The SDXL models download when you first draw concepts, Hunyuan3D-2mini and Hunyuan3D-2.0 when you first cast,
-Hunyuan3D-2mv the first time you cast with Extra views, and the two background removers on first use (u2net,
-168 MB, for the framing check on concepts; BiRefNet-lite, 214 MB, for cutouts). The background removers download
-even without `CASTER_ONLINE`, because rembg fetches them itself. They go
-into `models\` in the project folder, or the folder chosen in Settings. Close Caster.Ink when the downloads are
-done, and start it normally from then on. (A complete download on a fresh machine has not been tested yet.)
+When a model it needs is missing, it opens on the same setup screen as an installed copy: the licences, then the
+download, into `models\` in the project folder or the folder chosen in Settings. The models are the exact
+versions listed in `caster\models_manifest.json`. (The screen was tested in an installed copy; a checkout runs the
+same code.)
+
+Setting `CASTER_ONLINE=1` still lets the models download by themselves when they are first used, but the setup
+screen covers the app as long as a model is missing, and that way fetches whole model folders, including files
+Caster.Ink doesn't load.
 
 ## Run
 
@@ -91,7 +125,8 @@ done, and start it normally from then on. (A complete download on a fresh machin
 ```
 
 Use `pythonw.exe` instead of `python.exe` to start it without a console window. The log then goes to
-`logs\caster.log`.
+`logs\caster.log`. An installed copy starts from its Start menu shortcut, and its log is `logs\caster.log` in the
+install folder.
 
 If a cast in safe mode still runs out of memory, Caster.Ink writes a report to `logs\reports\`. The error message
 says where to send it.
@@ -111,10 +146,12 @@ The gear button at the top right opens Settings. They are saved on this computer
 `%APPDATA%\Caster.Ink\settings.json`, which Caster.Ink creates the first time it starts. (The Linux code uses
 `~/.config/Caster.Ink/settings.json`, or `$XDG_CONFIG_HOME/Caster.Ink/` when that variable is set.)
 
-- **Library folder.** Where your casts are kept. By default it's `library\` in the project folder. Choosing
+- **Library folder.** Where your casts are kept. By default it's `library\` in the project folder (in an
+  installed copy, in the install folder). Choosing
   another folder doesn't move or copy anything: Caster.Ink starts using that folder, and an empty one is fine.
   The change applies at once, but only while nothing is queued or running.
-- **Models folder.** Where the model weights are. A change takes effect the next time you start Caster.Ink.
+- **Models folder.** Where the model weights are. A change takes effect the next time you start Caster.Ink. The
+  models folder box on the setup screen changes this same setting.
 - **ComfyUI.** Its folder, its Python, its models folder and, for Comfy Desktop, its model-paths file. With
   everything left on "Default", Caster.Ink looks for a single Comfy Desktop install.
 - **Memory.** *Always cast in safe mode* (off by default) makes each cast's cutout only while the 3D models are out
@@ -125,8 +162,11 @@ The gear button at the top right opens Settings. They are saved on this computer
   the desktop's, for a desktop where moving, resizing or snapping the window doesn't work well. It applies the
   next time you start Caster.Ink.
 
-A library or models folder left on "Default" follows the project folder, so it still works if you move the
-project. ComfyUI on "Default" is looked up again each time.
+A library or models folder left on "Default" follows the project folder (in an installed copy, the install
+folder), so it still works if you move the project. ComfyUI on "Default" is looked up again each time.
+
+The settings file also records that the model licences were accepted on the setup screen, and which version of
+that text it was.
 
 ## Extra views and Solid windows (optional)
 
@@ -151,7 +191,8 @@ The ComfyUI section in Settings says what's missing. On the development machine 
 .venv\Scripts\python.exe -m pytest
 ```
 
-The tests use fake engines: no GPU or models needed. They never touch your real library or settings file.
+The tests use fake engines: no GPU or models needed. They never touch your real library or settings file. The
+downloader and installer tests use a pretend network and install nothing.
 
 The same tests on Linux, in a Docker container (Docker Desktop must be running; the first run builds an image
 whose size on disk is given by `docker images caster-linux-tests`):

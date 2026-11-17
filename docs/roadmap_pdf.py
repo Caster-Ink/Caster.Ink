@@ -43,6 +43,7 @@ GROUPS_NOW = {  # sub-headings inside "Now", shown above the item that starts ea
     "window-real-window-checks": "Needs a hand test in the real window",
     "pyproject-missing-deps": "Small fix",
     "linux-build": "Linux",
+    "windows-installer": "Windows installer",
 }
 
 CSS = """

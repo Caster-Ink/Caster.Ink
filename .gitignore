@@ -18,6 +18,9 @@ library/
 logs/
 runtime/
 
+# The Windows setup program and everything collected to build it (installer\build.ps1)
+/dist/
+
 # Test outputs from the spike scripts (the scripts themselves are published)
 spike/results/
 

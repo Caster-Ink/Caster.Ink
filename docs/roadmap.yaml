@@ -10,7 +10,7 @@
 #   after:     a timing condition in plain words
 #   source:    the project note the item came from
 # tests/test_roadmap.py checks this file.
-updated: 2026-11-16
+updated: 2026-11-17
 
 areas: [app, ui, website, release, linux]
 
@@ -80,6 +80,36 @@ phases:
           - "AppImage: what goes inside (torch, CUDA, the compiled Hunyuan extensions), how the 37 GB of models are fetched, how it is updated?"
           - "GPU busy check on Linux: the 150 MiB threshold may trip on every cast when the NVIDIA card draws the desktop (no measurement yet; waits on tester check T1)."
 
+      # --- Windows installer ---
+      - id: windows-installer
+        title: Windows setup program and first-run model download
+        area: release
+        status: waiting
+        needs: [hand-test]
+        links: [fresh-machine-install-test, licence-accept-step, prerelease-updates-licence-key]
+        notes: >-
+          Planned and built 2026-11-16. installer\build.ps1 makes dist\CasterInk-Setup-0.1.0.exe (Inno Setup, about
+          51 MB): a private Python 3.10, uv, the code, the two Hunyuan3D extensions packed from the tested build, and
+          Microsoft's Visual C++ runtime installer (run only when the runtime is missing). It installs per user without
+          administrator rights, downloads the 106 tested Python packages by hash (installer\requirements.lock), and
+          adds a Start menu shortcut and an uninstall entry that leaves the library, models, logs and settings.
+          Library, models and logs sit in the install folder (CASTER_HOME). The app's first-run screen downloads the
+          models at the exact versions in caster\models_manifest.json, with pause and resume, a SHA-256 check per
+          file, and its own choice of server address (two of Hugging Face's 13 download addresses gave about
+          1.5 MB/s from the development network, the other eleven 11-19 MB/s).
+          Tested on the development machine only: a silent install, a concept run and a cast in the installed copy,
+          a real 1.05 GB model download, the uninstall. Not tested: the setup program's own pages (waits on the
+          owner's hand test), the Visual C++ runtime step, a computer without the developer tools (item
+          fresh-machine-install-test), a full 20 GB download, Extra views with Hunyuan3D-2mv in an installed copy.
+          Seen and not fixed: the Settings page lists Hunyuan3D-2mv as missing when it wasn't chosen; the first-run
+          progress reads "0 of 0" for a moment after Download; on the first run of a fresh install the crop check
+          took 65 s (about 6 s expected, cause unknown); one cast peaked at 23.2 GB in one process, above the
+          README's 18-22 GB.
+        open_questions:
+          - "Hunyuan3D-2mv: the first-run screen offers it, but nothing in the app lets an installed copy download it later. Add a way in Settings?"
+          - Sign the setup program (Windows SmartScreen warns about unsigned files)?
+          - "Updates: ask before updating or update silently; public releases or a separate releases repo; Python packages per version for rollback; how many old versions to keep?"
+
   - id: before-launch
     name: Before launch
     items:
@@ -106,13 +136,6 @@ phases:
         open_questions:
           - Offer an "import without old views" option?
 
-      - id: licence-accept-step
-        title: Licence accept step before model downloads
-        area: release
-        status: open
-        source: caster-website-plan.md
-        notes: Today downloads are allowed with CASTER_ONLINE=1, and the README explains the licences.
-
       - id: scripted-comfyui-setup
         title: Scripted ComfyUI setup for Extra views and Solid windows
         area: release
@@ -129,9 +152,12 @@ phases:
         status: open
         needs: [download-ok]
         source: README.md
+        links: [windows-installer]
         notes: >-
-          Not tested yet. Also write down the exact commands that build the two Hunyuan3D extensions (they were not
-          recorded at the time).
+          Not tested yet. Since 2026-11-16 this means running the Windows setup program (item windows-installer) on a
+          computer without Visual Studio, the CUDA Toolkit and Python, then the full model download. The commands that
+          build the two Hunyuan3D extensions are now in installer\README.md (taken from the main README; not re-run
+          since 2026-11-07, because the setup program carries the tested build).
 
       - id: bigger-gpu-preset
         title: '"Bigger GPU" preset for the current model stack'
@@ -297,10 +323,11 @@ phases:
       - id: later-layers
         title: >-
           Later layers: triangle budgets, LODs, FBX export, rigging and animation, retopology, texture upscaling,
-          Mac support, installer and uninstaller
+          Mac support
         area: release
         status: open
         source: caster-layer1-plan.md
+        notes: The installer and uninstaller moved out of this item on 2026-11-16 (item windows-installer).
 
   - id: done
     name: Done
@@ -437,3 +464,16 @@ phases:
           pyproject.toml now lists pywebview 6.2.1 (both systems), pythonnet 3.1.0 (Windows only) and, for Linux
           only, PyQt6, PyQt6-WebEngine and QtPy. The two pinned versions are the ones installed in .venv. A fresh
           install from pyproject.toml has not been tried.
+
+      - id: licence-accept-step
+        title: Licence accept step before model downloads
+        area: release
+        status: done
+        done: 2026-11-16
+        source: caster-website-plan.md
+        links: [windows-installer]
+        notes: >-
+          The first-run screen (caster/setup_page.py) lists the model licences with links, and the download is
+          refused until they are accepted. Wording approved by the owner on 2026-11-16. The acceptance and the text's
+          version are stored in settings.json (licences_accepted); a new text version asks again. The engines' own
+          downloads with CASTER_ONLINE=1 don't check the acceptance.

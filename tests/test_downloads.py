@@ -206,6 +206,109 @@ def test_refs_main_pointing_elsewhere_is_not_ready_and_gets_repointed(tmp_path):
     assert ref.read_text(encoding="utf-8") == REV
 
 
+# ---- server addresses of different speed --------------------------------------------------------
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+class FromAddress(io.BytesIO):
+    """A response that says where it comes from. Every read takes `seconds` on the pretend clock."""
+
+    def __init__(self, data, status, clock, seconds, peer, addresses):
+        super().__init__(data)
+        self.status, self.host, self.peer, self.addresses = status, "cdn.example.invalid", peer, addresses
+        self._clock, self._seconds = clock, seconds
+
+    def read(self, n=-1):
+        block = super().read(n)
+        if block:
+            self._clock.t += self._seconds
+        return block
+
+
+class Cdn:
+    """A download host with several addresses: `seconds_per_read` says how long one block takes on each."""
+
+    def __init__(self, data, clock, book, seconds_per_read):
+        self.data, self.clock, self.book, self.speed = data, clock, book, seconds_per_read
+        self.opened = []
+
+    def __call__(self, url, start):
+        peer = self.book.choose("cdn.example.invalid", list(self.speed))
+        self.opened.append((peer, start))
+        return FromAddress(self.data[start:], 206 if start else 200, self.clock, self.speed[peer], peer, list(self.speed))
+
+
+@pytest.fixture
+def addresses(monkeypatch):
+    """A fresh address book, a pretend clock, and blocks of 1000 bytes instead of 1 MiB."""
+    book, clock = downloads.Addresses(), Clock()
+    book.MIN_REMAINING = 5000
+    monkeypatch.setattr(downloads, "_addresses", book)
+    monkeypatch.setattr(downloads, "_clock", clock)
+    monkeypatch.setattr(downloads, "CHUNK", 1000)
+    monkeypatch.setattr(downloads.random, "choice", lambda items: items[0])  # the first one, so the test is repeatable
+    return book, clock
+
+
+def test_a_slow_address_is_left_for_a_faster_one_and_the_file_is_still_whole(tmp_path, addresses):
+    book, clock = addresses
+    data = bytes(range(256)) * 400  # 102,400 bytes = 103 blocks
+    cdn = Cdn(data, clock, book, {"slow": 10.0, "fast-1": 1.0, "fast-2": 1.2})
+    downloads.fetch("https://x.invalid/f", tmp_path / "f.bin", len(data), sha(data), opener=cdn)
+    assert (tmp_path / "f.bin").read_bytes() == data
+    peers = [p for p, _ in cdn.opened]
+    # up to three addresses get measured; it then stays on fast-2, which is nearly as fast as fast-1 (a move
+    # needs the other address to be 1.5 times faster), and never goes back to the slow one
+    assert peers == ["slow", "fast-1", "fast-2"]
+    assert [s for _, s in cdn.opened] == sorted(s for _, s in cdn.opened) and cdn.opened[1][1] > 0  # each continues
+    assert book.rates["cdn.example.invalid"]["slow"] < book.rates["cdn.example.invalid"]["fast-1"]
+
+
+def test_the_next_file_starts_on_the_best_address_already_known(tmp_path, addresses):
+    book, clock = addresses
+    data = b"q" * 60_000
+    cdn = Cdn(data, clock, book, {"slow": 10.0, "fast-1": 1.0, "fast-2": 1.2})
+    downloads.fetch("https://x.invalid/a", tmp_path / "a.bin", len(data), sha(data), opener=cdn)
+    cdn.opened.clear()
+    downloads.fetch("https://x.invalid/b", tmp_path / "b.bin", len(data), sha(data), opener=cdn)
+    assert [p for p, _ in cdn.opened] == ["fast-1"]
+
+
+def test_addresses_of_equal_speed_are_not_swapped_back_and_forth(tmp_path, addresses):
+    book, clock = addresses
+    data = b"q" * 200_000
+    cdn = Cdn(data, clock, book, {"a": 1.0, "b": 1.1, "c": 0.9, "d": 1.0})
+    downloads.fetch("https://x.invalid/f", tmp_path / "f.bin", len(data), sha(data), opener=cdn)
+    assert len(cdn.opened) == 3  # the three probes, and no move after that: none is 1.5 times faster
+    assert (tmp_path / "f.bin").read_bytes() == data
+
+
+def test_a_host_with_one_address_is_never_reopened_and_the_end_of_a_file_is_left_alone(tmp_path, addresses):
+    book, clock = addresses
+    data = b"q" * 50_000
+    one = Cdn(data, clock, book, {"only": 10.0})
+    downloads.fetch("https://x.invalid/f", tmp_path / "f.bin", len(data), sha(data), opener=one)
+    assert len(one.opened) == 1
+    assert book.measured("h", "a", 1.0, ["a", "b"], remaining=book.MIN_REMAINING - 1) is False  # nearly done: stay
+    assert book.measured("h", "a", 1.0, ["a", "b"], remaining=book.MIN_REMAINING) is True       # else try "b"
+    assert book.choose("h", ["a", "b"]) == "b"
+
+
+def test_a_response_without_an_address_is_downloaded_as_before(tmp_path, addresses):
+    book, clock = addresses
+    data = FILES["a/weights.bin"]
+    server = Server()
+    downloads.fetch(next(u for u, p in URLS.items() if p == "a/weights.bin"), tmp_path / "w.bin", len(data), sha(data),
+                    opener=server)
+    assert len(server.asked) == 1 and book.rates == {}
+
+
 # ---- the download process, replaced by a small script -------------------------------------------
 
 def script(body: str):
