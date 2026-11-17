@@ -21,7 +21,9 @@ if ($freeGb -lt 6) {
 docker build -t $image (Join-Path $root "tests\linux")
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$pytestArgs = if ($args.Count) { $args } else { @("tests") }
+# @(...) around the whole if keeps a list: without it, one value comes out as a plain string, and splatting a
+# string passes only its first letter (seen 2026-11-17: "file or directory not found: t").
+$pytestArgs = @(if ($args.Count) { $args } else { "tests" })
 docker run --rm --memory 3g --memory-swap 3g --pids-limit 512 `
     -v "${root}:/src:ro" $image `
     python -m pytest -p no:cacheprovider `

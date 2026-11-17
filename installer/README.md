@@ -88,6 +88,29 @@ Push-Location vendor\Hunyuan3D-2GP\hy3dgen\texgen\custom_rasterizer; & $py setup
 Push-Location vendor\Hunyuan3D-2GP\hy3dgen\texgen\differentiable_renderer; & $py setup.py install; Pop-Location
 ```
 
+The Windows `custom_rasterizer_kernel` packed today holds code for one GPU type only, `sm_75` (RTX 20xx / GTX
+16xx): it was compiled with the laptop's RTX 2060 visible and no `TORCH_CUDA_ARCH_LIST` (read from the module's
+CUDA section on 2026-11-17). Other cards are likely to fail at the texture step; not tested.
+
+### On Linux (for the AppImage)
+
+Compiled and imported on 2026-11-17 in a container from `nvidia/cuda:12.4.1-devel-ubuntu22.04` (no GPU needed),
+with Python 3.10.21 from uv and the Windows lock's versions of torch (2.5.1+cu124), pybind11, setuptools, ninja
+and numpy. Copy the two folders out of the submodule first (`setup.py` writes `build/` next to the sources):
+
+```sh
+export TORCH_CUDA_ARCH_LIST="7.5;8.0;8.6;8.9"   # RTX 20 to 40; required: with no GPU visible torch 2.5 crashes
+export MAX_JOBS=2
+cd custom_rasterizer && python setup.py bdist_wheel -d ../wheels && cd ..
+cd differentiable_renderer && python setup.py bdist_wheel -d ../wheels && cd ..
+```
+
+Results: `custom_rasterizer-0.1-cp310-cp310-linux_x86_64.whl` (4.7 MB) and
+`mesh_processor-0.0.0-cp310-cp310-linux_x86_64.whl` (1.2 MB), about 5 minutes in all, both import after `torch`.
+`custom_rasterizer` also needs Pillow, pygltflib, scipy and OpenCV to import. `custom_rasterizer_kernel` links
+`libcudart.so.12`; in the build container that resolved to the CUDA toolkit's copy, so whether it finds torch's own
+copy on a computer without the toolkit is still to be tested.
+
 ## Not done yet
 
 - The setup program is not signed, so Windows SmartScreen warns about it.

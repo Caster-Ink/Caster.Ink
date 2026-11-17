@@ -21,6 +21,9 @@ runtime/
 # The Windows setup program and everything collected to build it (installer\build.ps1)
 /dist/
 
+# The AppImage tools downloaded for packaging/linux/build.ps1 (pinned releases, SHA-256 checked by build.sh)
+packaging/linux/downloads/
+
 # Test outputs from the spike scripts (the scripts themselves are published)
 spike/results/
 

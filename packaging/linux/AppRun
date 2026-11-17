@@ -1,0 +1,35 @@
+#!/bin/sh
+# The start script of the Caster.Ink AppImage. The AppImage runs it with the arguments it was given.
+#
+# Inside the AppImage (read-only while it runs; packaging/linux/build.sh fills it):
+#   AppRun                this script
+#   python/bin/python3    a self-contained Python 3.10 with every package Caster.Ink needs
+#   app/                  caster/, vendor/Hunyuan3D-2GP/, branding/, VERSION, licences
+#
+# What it does:
+#   - CASTER_HOME: the folder for the library, models, logs and working files (caster/machine.py data_root).
+#     Left alone when it is already set; otherwise ~/Caster.Ink. Settings stay in ~/.config/Caster.Ink.
+#   - PYTHONHOME and PYTHONPATH are removed: set for some other Python, they would break this one.
+#   - Starts Caster.Ink with the arguments given (--fake, --browser, --headless ... as from a source checkout).
+#     The working directory is not changed, so relative paths in arguments mean what they mean in the terminal.
+#
+# Hidden option, used by the tests only: "--caster-python ARGS..." runs this Python with ARGS instead of Caster.Ink,
+# with the same CASTER_HOME and app folder on the import path.
+set -e
+HERE="$(dirname "$(readlink -f "$0")")"
+APP="$HERE/app"
+PYTHON="$HERE/python/bin/python3"
+
+if [ -z "$CASTER_HOME" ]; then
+    CASTER_HOME="$HOME/Caster.Ink"
+fi
+export CASTER_HOME
+unset PYTHONHOME PYTHONPATH
+
+if [ "$1" = "--caster-python" ]; then
+    shift
+    PYTHONPATH="$APP" exec "$PYTHON" "$@"
+fi
+# The app folder goes first on the import path. Caster's own child processes (cutout, download) start with the app
+# folder as their working directory, so they find it the same way.
+exec "$PYTHON" -c 'import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module("caster", run_name="__main__", alter_sys=True)' "$APP" "$@"

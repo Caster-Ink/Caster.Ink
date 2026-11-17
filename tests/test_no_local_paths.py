@@ -13,7 +13,8 @@ SKIP_DIRS = {
     ".git", ".venv", ".pytest_cache", "__pycache__", ".claude", "models", "library", "logs", "runtime", "vendor",
     "node_modules", "dist", ".astro", "blobs",
 }
-SKIP_PATHS = {ROOT / "spike" / "results", ROOT / "recordings", ROOT / "site" / "public" / "demo",ROOT / "branding" / "logo" / "rollback-2026-11-10"}
+SKIP_PATHS = {ROOT / "spike" / "results", ROOT / "recordings", ROOT / "site" / "public" / "demo",ROOT / "branding" / "logo" / "rollback-2026-11-10",
+              ROOT / "packaging" / "linux" / "downloads"}
 TEXT_SUFFIXES = {".py", ".js", ".mjs", ".ts", ".json", ".jsonl", ".md", ".mdx", ".toml", ".txt", ".html", ".css",
                  ".astro", ".yml", ".yaml", ".cfg", ".ini", ".gitignore", ".gitmodules"}
 NEUTRAL = "Users\\you\\Caster.Ink"

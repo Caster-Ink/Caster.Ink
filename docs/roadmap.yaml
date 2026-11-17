@@ -76,9 +76,51 @@ phases:
           switch: after a restart the desktop's title bar is there and Caster's buttons are gone; W8 the 3D viewer
           draws a model (WebGL with her NVIDIA driver); W9 the Save and folder dialogs; W10 which desktop, X11 or
           Wayland, and display scaling if not 100%.
+          The AppImage (packaging, the Hunyuan extensions built on Linux, the first-run model download on Linux) is
+          item linux-appimage since 2026-11-17.
+        links: [linux-appimage]
         open_questions:
-          - "AppImage: what goes inside (torch, CUDA, the compiled Hunyuan extensions), how the 37 GB of models are fetched, how it is updated?"
           - "GPU busy check on Linux: the 150 MiB threshold may trip on every cast when the NVIDIA card draws the desktop (no measurement yet; waits on tester check T1)."
+
+      - id: linux-appimage
+        title: Linux AppImage
+        area: linux
+        status: waiting
+        needs: [hand-test]
+        source: linux-appimage-plan.md
+        links: [linux-build, windows-installer, prerelease-updates-licence-key]
+        notes: >-
+          Built 2026-11-17 in Docker on this computer: packaging\linux\build.ps1 makes
+          dist\Caster.Ink-0.1.0-x86_64.AppImage, 3.17 GB (6.9 GB unpacked), in about 12 minutes. Inside: a private
+          Python 3.10.21, the 121 Python packages of packaging\linux\requirements-linux.lock (the Windows installer's
+          versions; Windows-only packages and hf-xet left out; Qt at the versions the window was tested with), the two
+          Hunyuan3D extensions compiled on Ubuntu 22.04 for RTX 20 to 40 (sm_75, 80, 86, 89), the code. Not inside:
+          the models (the first-run screen downloads them into ~/Caster.Ink/models, about 20 GB), ComfyUI, an updater,
+          anything that adds it to the app menu. Library, models, logs and working files go into ~/Caster.Ink
+          (CASTER_HOME); settings stay in ~/.config/Caster.Ink.
+          Tested 2026-11-17 in containers only (packaging\linux\test\run.ps1, gpu.ps1): in a plain Ubuntu 22.04 with a
+          desktop's Qt and OpenGL libraries, no Python, no CUDA toolkit: torch and both extensions import (CUDA's
+          runtime comes from inside the AppImage); a --fake start answers in 1.5 s; the first-run screen reports the
+          models missing, refuses to download before the licences are accepted, and its download process starts,
+          pauses and resumes (model hosts unreachable on purpose, nothing downloaded); the window opens without a
+          screen in both title-bar modes; only ~/Caster.Ink, ~/.config/Caster.Ink and the system's own font and OpenGL
+          caches in ~/.cache were written. With the RTX 2060 passed in: torch sees it, and the compiled rasterizer
+          draws a test triangle identically on the GPU and the CPU.
+          Not tested: a double-click start (containers have no FUSE), a real desktop, a real model download, a cast.
+          Tester checks: P1 make the file executable, start it by double-click and from a terminal (needs FUSE);
+          P2 the window checks W1-W10 (item linux-build), from the AppImage; P3 first start: the setup screen shows the
+          licences and downloads the models into ~/Caster.Ink/models, pause and resume once; P4 one real cast, with
+          the memory numbers; P5 one cast in Safe mode; P6 Extra views with her own ComfyUI chosen in Settings; P7 the
+          checks T1-T6 (item linux-build).
+          Seen and not changed: Caster ends on SIGTERM by the signal itself, not by a tidy shutdown (no processes were
+          left behind); the Windows rasterizer packed by the setup program holds code for sm_75 only (RTX 20xx / GTX
+          16xx), so other cards are likely to fail at the texture step there.
+        open_questions:
+          - "Licences: the file redistributes NVIDIA's CUDA libraries, PyQt6 and Qt (GPL), torch and the Hunyuan3D code (territory limit). Allowed for each?"
+          - "Hosting: a 3.2 GB file is over GitHub's 2 GB per release file (from memory, not checked). Where does it go?"
+          - "FUSE: which FUSE package a double-click start needs with this runtime (type2-runtime 20251108) is untested; tester check P1 shows it. What does the download page say?"
+          - "Hunyuan3D-2mv after the first run: same gap as item windows-installer."
+          - "Recompile the Windows rasterizer for RTX 20 to 40 as well?"
 
       # --- Windows installer ---
       - id: windows-installer

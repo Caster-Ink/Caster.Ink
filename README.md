@@ -20,10 +20,8 @@ isn't invented from the front alone.
 This is a personal project, built and tested on one machine. Read this list before installing.
 
 - **Windows only.** The app uses Windows APIs for its window, dialogs and process handling. Tested on Windows 11.
-  A Linux version is being worked on and is not ready: the window (Qt), the process and memory handling and the
-  settings have Linux versions, tested in a Docker container with fake engines and without a screen (see Tests),
-  not on a real Linux desktop. Installing the models and building the Hunyuan3D extensions on Linux has not been
-  tried, and there is no Linux package yet (an AppImage is planned).
+  A Linux version is being worked on and is not ready: there is a Linux AppImage (see Install), tested in Docker
+  containers only, not on a real Linux desktop, and no cast has run on Linux yet.
 - **NVIDIA GPU with 6 GB of video memory or more.** Developed on an RTX 2060 (6 GB, laptop). A cast takes about
   4 minutes there and peaks at about 5.8 GB of video memory. Other GPUs have not been tested.
 - **Memory for a cast.** Measured on the development machine (32 GB of RAM, one image): the 3D models used about
@@ -68,6 +66,44 @@ Tested on the development machine only (2026-11-16): a silent install, a concept
 copy, a real download of four models (1.05 GB) through the setup screen, and the uninstall. Not tested: the setup
 program's own pages, the Visual C++ runtime step, a computer without the developer tools, and a full 20 GB model
 download.
+
+### Linux AppImage (not ready yet)
+
+One file with everything except the models: Python, the Python packages (the same versions as the Windows setup
+program), the two Hunyuan3D extensions compiled for RTX 20 to 40 cards, and the code. It isn't published yet.
+
+**Build it** (on Windows, with Docker Desktop running; the first time it downloads about 7.5 GB, NVIDIA's CUDA build
+image and the packages, and a build takes about 12 minutes):
+
+```powershell
+powershell -File packaging\linux\build.ps1 -Vendor vendor\Hunyuan3D-2GP
+```
+
+It also needs `packaging\linux\downloads\appimagetool-x86_64.AppImage` (appimagetool 1.9.1) and
+`packaging\linux\downloads\runtime-x86_64` (type2-runtime 20251108) from github.com/AppImage; the build checks their
+SHA-256. The result is `dist\Caster.Ink-<version>-x86_64.AppImage`, about 3.2 GB. `packaging\linux\make_linux_lock.py`
+remakes the package list from `installer\requirements.lock`.
+
+**Run it** on Linux:
+
+```sh
+chmod +x Caster.Ink-0.1.0-x86_64.AppImage
+./Caster.Ink-0.1.0-x86_64.AppImage
+```
+
+The first time, it opens on the same setup screen as on Windows: the licences, then the model download (about
+20 GB) into `~/Caster.Ink/models`. Your library and the log go into `~/Caster.Ink` too, settings into
+`~/.config/Caster.Ink`. The options from the Run section work the same way, for example `--fake`.
+
+Starting it this way needs FUSE on the computer; which FUSE package a given Linux needs for this AppImage's runtime
+hasn't been tested. If it doesn't start, `./Caster.Ink-0.1.0-x86_64.AppImage --appimage-extract` unpacks it (about
+7 GB) into `squashfs-root`, and `squashfs-root/AppRun` starts it from there (that is how the container tests run it).
+It doesn't add itself to the app menu.
+
+Tested in Docker containers only (2026-11-17, `packaging\linux\test\run.ps1` and `gpu.ps1`): in a plain Ubuntu 22.04
+it starts, opens its window without a screen, and its setup screen's download starts, pauses and resumes; with the
+RTX 2060 passed in, torch sees the GPU and the compiled extension works. Not tested: a real Linux desktop, a real
+model download, a cast.
 
 ### From source
 
@@ -199,6 +235,13 @@ whose size on disk is given by `docker images caster-linux-tests`):
 
 ```powershell
 powershell -File tests\linux\run.ps1
+```
+
+The checks of a built AppImage, in a plain Ubuntu 22.04 container (no GPU), and the short check with the GPU:
+
+```powershell
+powershell -File packaging\linux\test\run.ps1
+powershell -File packaging\linux\test\gpu.ps1
 ```
 
 The project folder is mounted read-only and the container is limited to 3 GB of memory. It leaves out the tests

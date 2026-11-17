@@ -2,6 +2,7 @@
 Nothing is installed, started or downloaded: the launcher's message box and process start are replaced."""
 import base64
 import hashlib
+import importlib.machinery
 import importlib.util
 import re
 import zipfile
@@ -13,7 +14,11 @@ INSTALLER = Path(__file__).resolve().parents[1] / "installer"
 
 
 def load(name: str, file: str):
-    spec = importlib.util.spec_from_file_location(name, INSTALLER / file)
+    # The loader is named: Python on Linux doesn't take ".pyw" as a source file, so it would find no loader for
+    # launch.pyw by itself (checked 2026-11-17: Linux SOURCE_SUFFIXES is ['.py'], Windows ['.py', '.pyw']).
+    path = str(INSTALLER / file)
+    spec = importlib.util.spec_from_file_location(name, path,
+                                                  loader=importlib.machinery.SourceFileLoader(name, path))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

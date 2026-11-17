@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Caster.Ink
+Comment=Text and images to textured 3D models, on your own computer
+Exec=AppRun
+Icon=caster-ink
+Categories=Graphics;3DGraphics;
+Terminal=false
