@@ -29,16 +29,6 @@ phases:
           Remembered switches: tested by hand in the desktop window on 2026-11-14, they work. Still to test: display
           scaling other than 100% (both monitors are at 100%, so the test needs Windows' scaling setting changed).
 
-      # --- small fix ---
-      - id: pyproject-missing-deps
-        title: pywebview and pythonnet are missing from pyproject.toml
-        area: release
-        status: open
-        source: linux-build-assessment.md
-        notes: >-
-          Both are installed in .venv (6.2.1 and 3.1.0) but not listed, so a fresh install from pyproject.toml
-          would lack them (not tested). Checked 2026-11-13: still missing.
-
       # --- Linux ---
       - id: linux-build
         title: Linux build
@@ -69,10 +59,25 @@ phases:
           while ComfyUI runs, ComfyUI and its children must be gone; T5 Open folder, Open log and the Discord link
           open on her desktop; T6 if a real out-of-memory happens, send the message and the report (not to be
           provoked).
+          Decided by the owner 2026-11-16: the Linux build is packaged as an AppImage (not Flatpak, not from source);
+          the window uses Qt (PyQt6, QtWebEngine), not GTK; Caster's own top bar on Linux too, with a switch on the
+          Settings page (Linux only, applies at the next start) to the desktop's own title bar.
+          Done 2026-11-16 (the window, when started from source; tested with stand-ins and with a real PyQt6 window
+          in the Docker container without a screen, nothing on a real Linux desktop yet): caster/window_linux.py
+          (the page's window buttons, drag and edge resize handed to the desktop through Qt), the Settings switch,
+          caster/app.py now holds what both systems share, the Windows window code moved unchanged to
+          caster/window_windows.py. The real Windows window after the move still needs the owner's hand check.
+          Not done: the AppImage (its own plan: what goes inside, models, updates), building the Hunyuan extensions
+          on Linux, the GPU busy threshold.
+          Tester checks for the window, with python -m caster --fake (no GPU, models or torch): W1 the window opens,
+          centred, at a sensible size; W2 dragging by the top bar, snapping or tiling; W3 resizing from all 8 edges,
+          the minimum size holds; W4 double-click on the top bar and the three buttons; W5 the page learns about a
+          maximize or restore done with the keyboard; W6 maximized next to an auto-hiding panel; W7 the Settings
+          switch: after a restart the desktop's title bar is there and Caster's buttons are gone; W8 the 3D viewer
+          draws a model (WebGL with her NVIDIA driver); W9 the Save and folder dialogs; W10 which desktop, X11 or
+          Wayland, and display scaling if not 100%.
         open_questions:
-          - Window on Linux, the custom top bar or the desktop's own title bar?
-          - GTK or Qt?
-          - Install from source, or AppImage/Flatpak?
+          - "AppImage: what goes inside (torch, CUDA, the compiled Hunyuan extensions), how the 37 GB of models are fetched, how it is updated?"
           - "GPU busy check on Linux: the 150 MiB threshold may trip on every cast when the NVIDIA card draws the desktop (no measurement yet; waits on tester check T1)."
 
   - id: before-launch
@@ -421,3 +426,14 @@ phases:
           licence key (item prerelease-updates-licence-key); the demo's Hunyuan3D models and downloads are hidden in
           the EU, the UK and South Korea, with a note that more regions are coming (the hosting server can tell a
           visitor's country). The hosting questions moved to W4.
+
+      - id: pyproject-missing-deps
+        title: pywebview and pythonnet are missing from pyproject.toml
+        area: release
+        status: done
+        done: 2026-11-16
+        source: linux-build-assessment.md
+        notes: >-
+          pyproject.toml now lists pywebview 6.2.1 (both systems), pythonnet 3.1.0 (Windows only) and, for Linux
+          only, PyQt6, PyQt6-WebEngine and QtPy. The two pinned versions are the ones installed in .venv. A fresh
+          install from pyproject.toml has not been tried.

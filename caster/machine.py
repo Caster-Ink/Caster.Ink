@@ -36,6 +36,10 @@ OPTIONAL_KEYS = ("comfy_model_paths_file",)  # may be "" = not used
 # after running out of memory: "batches" (made by Add batch) or "all" (batches and single casts).
 MEMORY_DEFAULTS = {"safe_mode_always": False, "auto_safe_retry": "batches"}
 AUTO_SAFE_RETRY = ("batches", "all")
+# Window (Linux only, 2026-11-16): true = the desktop's own title bar instead of Caster's top bar, for a desktop where
+# the frameless window misbehaves. Read when the window is made, so a change applies at the next start. On Windows
+# this setting doesn't exist: it is not written to the file, not read, and saving it is refused.
+WINDOW_DEFAULTS = {"linux_system_title_bar": False}
 
 _ROOT = Path(__file__).resolve().parents[1]  # the app folder (config.ROOT; not imported to keep this module standalone)
 _lock = threading.Lock()
@@ -56,16 +60,21 @@ def settings_file() -> Path:
     return settings_dir() / FILE_NAME
 
 
+def value_defaults() -> dict:
+    """The settings that are values, not paths, with their defaults: memory on both systems, the window on Linux."""
+    return {**MEMORY_DEFAULTS, **(WINDOW_DEFAULTS if _LINUX else {})}
+
+
 def blank() -> dict:
     """What the first launch writes: every path at its default, and the memory settings at theirs."""
-    return {"version": VERSION, **{k: DEFAULT for k in PATH_KEYS}, **MEMORY_DEFAULTS}
+    return {"version": VERSION, **{k: DEFAULT for k in PATH_KEYS}, **value_defaults()}
 
 
 def _clean_memory(key, value):
-    """A memory setting's value, checked. Raises ValueError for a wrong one."""
-    if key == "safe_mode_always":
+    """A memory (or, on Linux, window) setting's value, checked. Raises ValueError for a wrong one."""
+    if key in ("safe_mode_always", "linux_system_title_bar"):
         if not isinstance(value, bool):
-            raise ValueError("safe_mode_always must be true or false")
+            raise ValueError(f"{key} must be true or false")
     elif value not in AUTO_SAFE_RETRY:
         raise ValueError(f"auto_safe_retry must be one of: {', '.join(AUTO_SAFE_RETRY)}")
     return value
@@ -88,7 +97,7 @@ def load() -> dict:
         if value == "" and key not in OPTIONAL_KEYS:
             continue
         data[key] = value
-    for key in MEMORY_DEFAULTS:
+    for key in value_defaults():
         try:
             data[key] = _clean_memory(key, raw[key])
         except (KeyError, ValueError):
@@ -99,6 +108,12 @@ def load() -> dict:
 def memory_settings() -> dict:
     data = load()
     return {k: data[k] for k in MEMORY_DEFAULTS}
+
+
+def window_settings() -> dict:
+    """Linux: what is stored. Windows: always the defaults (the setting doesn't exist there)."""
+    data = load()
+    return {k: data.get(k, default) for k, default in WINDOW_DEFAULTS.items()}
 
 
 def ensure_file() -> bool:
@@ -116,13 +131,14 @@ def ensure_file() -> bool:
 def save(**changes) -> dict:
     """Store new values (a full path, "default", or "" where allowed; a memory setting's own value) and return
     everything stored."""
-    unknown = set(changes) - set(PATH_KEYS) - set(MEMORY_DEFAULTS)
+    values = value_defaults()
+    unknown = set(changes) - set(PATH_KEYS) - set(values)
     if unknown:
         raise ValueError(f"unknown machine setting: {', '.join(sorted(unknown))}")
     with _lock:
         data = load()
         for key, value in changes.items():
-            if key in MEMORY_DEFAULTS:
+            if key in values:
                 data[key] = _clean_memory(key, value)
                 continue
             value = (value or "").strip() if isinstance(value, str) else value
