@@ -421,4 +421,25 @@ model-viewer { width: 100%; height: 100%; --poster-color: transparent; }
 .set-status .warn { color: var(--warn); }
 .set-status .info { color: var(--text-2); }
 
+/* ---------- first run (licences, model download) ---------- */
+/* Covers everything under the top bar, so the window can still be moved, minimized or closed. */
+.setup { position: fixed; inset: 56px 0 0 0; z-index: 40; background: var(--bg); overflow: auto; padding: 20px; }
+.setup-inner { width: 100%; max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+body.in-setup .tabs, body.in-setup #settings-btn, body.in-setup #status-pill { pointer-events: none; opacity: .35; }
+.setup-licences { display: flex; flex-direction: column; gap: 10px; }
+.setup-licence { background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; }
+.setup-licence-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.setup-licence .covers { color: var(--text-2); font-size: 13px; }
+.setup-licence ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-2); font-size: 13px; }
+.setup-models { display: flex; flex-direction: column; }
+.setup-model { display: grid; grid-template-columns: minmax(0, 1fr) 90px 130px; gap: 12px; align-items: center;
+  padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.setup-model:last-child { border-bottom: 0; }
+.setup-model .use { color: var(--text-3); }
+.setup-model .size { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.setup-model .state { text-align: right; }
+.setup-model label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.setup-model input { accent-color: var(--accent); }
+.setup-locked { opacity: .45; pointer-events: none; }
+
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

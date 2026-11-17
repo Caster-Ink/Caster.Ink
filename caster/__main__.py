@@ -31,6 +31,8 @@ def main(argv=None):
     ap.add_argument("--fake", action="store_true", help="fake engines: no GPU, no models")
     ap.add_argument("--fake-delay", type=float, default=0.0,
                     help="with --fake: seconds each fake stage (and the fake cutout) takes, to see the progress display")
+    ap.add_argument("--fake-setup", action="store_true",
+                    help="with --fake: show the first-run screen (licences, a pretend model download)")
     ap.add_argument("--idle-timeout", type=float, default=60.0,
                     help="seconds without work before the GPU worker exits and frees the GPU")
     ap.add_argument("--record", type=Path, default=None, metavar="DIR",
@@ -61,7 +63,11 @@ def main(argv=None):
                 return instant_cutter(img)
     service = Service(args.library, WorkerClient(mode="process", fake=args.fake, idle_timeout=args.idle_timeout,
                                                  fake_delay=args.fake_delay), cutter=cutter)
-    app = create_app(service, ui_dir=config.UI_DIR, fake=args.fake)
+    from .setup_page import Setup
+    # The first-run screen: in the real app whenever a model is missing; with fake engines only when asked for.
+    setup = Setup("fake" if args.fake and args.fake_setup else "off" if args.fake else "real",
+                  fake_seconds=max(args.fake_delay * 10, 20.0))
+    app = create_app(service, ui_dir=config.UI_DIR, fake=args.fake, setup=setup)
     if args.record:
         from .record import RecordMiddleware, Recorder
         app.add_middleware(RecordMiddleware, recorder=Recorder(args.record, library=args.library))

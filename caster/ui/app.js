@@ -269,6 +269,160 @@ function bindSettings() {
   });
 }
 
+/* ---------------- first run (caster/setup_page.py) ----------------
+   Shown when a model is missing. Once it is showing it stays until "Start using Caster.Ink" is pressed, also after
+   the download has finished. The optional models ticked here are kept in state.setupOptional. */
+const fmtGB = (bytes) => `${(bytes / 2 ** 30).toFixed(1)} GB`;
+
+async function refreshSetup() {
+  const d = await get("/api/setup/status");
+  if (d.needed && !state.setupOpen) {
+    state.setupOpen = true;
+    state.setupOptional = new Set(d.optional || []);
+  }
+  state.setup = d;
+  document.body.classList.toggle("in-setup", !!state.setupOpen);
+  $("#setup").classList.toggle("hidden", !state.setupOpen);
+  if (state.setupOpen) renderSetup(d);
+  return d;
+}
+
+function setupWanted(d) {  // what the ticked choice adds up to: {bytes, missing}
+  let bytes = 0, missing = 0;
+  for (const m of d.models.models) {
+    if (m.optional && !state.setupOptional.has(m.id)) continue;
+    bytes += m.bytes; missing += m.missing_bytes;
+  }
+  return { bytes, missing };
+}
+
+function renderSetup(d) {
+  const dl = d.download, busy = dl.state === "running";
+  // 1. licences: drawn once, then only the accepted state changes
+  if (changed("setup-licences", [d.licences, d.note, d.accept_line])) {
+    $("#setup-note").textContent = d.note;
+    $("#setup-agree-text").textContent = d.accept_line;
+    $("#setup-licences").innerHTML = d.licences.map((l) => `
+      <div class="setup-licence">
+        <div class="setup-licence-head"><strong>${esc(l.title)}</strong>
+          <button type="button" class="link" data-licence="${esc(l.id)}" title="Opens in your default browser">Read the licence</button></div>
+        <div class="covers">Covers: ${esc(l.covers)}</div>
+        <ul>${l.points.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>
+      </div>`).join("");
+  }
+  const tag = $("#setup-accepted");
+  tag.classList.toggle("hidden", !d.accepted);
+  tag.textContent = d.accepted ? `Accepted ${fmtDate(d.accepted_at)}` : "";
+  $("#setup-agree-line").classList.toggle("hidden", d.accepted);
+  $("#setup-accept").classList.toggle("hidden", d.accepted);
+  $("#setup-accept").disabled = !$("#setup-agree").checked;
+  $("#setup-download").classList.toggle("setup-locked", !d.accepted);
+
+  // 2. the models
+  const ready = d.models.ready && dl.state !== "running";
+  if (changed("setup-models", [d.models.models, [...state.setupOptional], busy])) {
+    $("#setup-models").innerHTML = d.models.models.map((m) => {
+      const name = `<strong>${esc(m.title)}</strong> <span class="use">${esc(m.use)}</span>`;
+      const pick = m.optional
+        ? `<label><input type="checkbox" data-optional="${esc(m.id)}" ${state.setupOptional.has(m.id) ? "checked" : ""} ${busy ? "disabled" : ""}>
+             <span>${name} <span class="tag">Optional</span></span></label>`
+        : `<div>${name}</div>`;
+      const chosen = !m.optional || state.setupOptional.has(m.id);
+      const st = m.complete ? '<span class="tag tag-ok">On this computer</span>'
+        : !chosen ? '<span class="tag">Not chosen</span>'
+        : m.missing_bytes < m.bytes ? '<span class="tag tag-busy">Partly there</span>' : '<span class="tag">To download</span>';
+      return `<div class="setup-model">${pick}<div class="size">${fmtGB(m.bytes)}</div><div class="state">${st}</div></div>`;
+    }).join("");
+  }
+
+  const folder = $("#setup-folder");
+  if (!folder.dataset.dirty && document.activeElement !== folder) folder.value = d.models_dir;
+  folder.disabled = busy;
+  $("#setup-folder-browse").classList.toggle("hidden", !(state.info && state.info.dialogs));
+  $("#setup-folder-browse").disabled = busy;
+  $("#setup-folder-save").classList.toggle("hidden", !folder.dataset.dirty);
+
+  const want = setupWanted(d), lines = [];
+  // while a download runs or is paused, the progress line below has the numbers (it counts half-fetched files too)
+  if (!ready && !["running", "paused"].includes(dl.state)) {
+    lines.push(["info", `To download: ${fmtGB(want.missing)} of ${fmtGB(want.bytes)}.`]);
+    if (d.free_bytes != null) {
+      const short = d.free_bytes < want.missing;
+      lines.push([short ? "warn" : "info", `Free space on that drive: ${fmtGB(d.free_bytes)}${short ? ". That is not enough: free some space or choose another folder." : "."}`]);
+    }
+  }
+  if (d.fake) lines.push(["warn", "Fake engines: this is a pretend download. Nothing is fetched or written."]);
+  statusLines($("#setup-space"), lines);
+
+  // progress: while a download runs or is paused, the process's own numbers; otherwise what is on disk
+  const active = ["running", "paused", "error"].includes(dl.state) && dl.total_bytes > 0;
+  const done = active ? dl.done_bytes : want.bytes - want.missing, total = active ? dl.total_bytes : want.bytes;
+  $("#setup-progress").classList.toggle("hidden", !(active || ready));
+  $("#setup-bar").style.width = `${total ? Math.min(100, (done / total) * 100) : 0}%`;
+  $("#setup-progress-label").textContent = ready ? "All models are on this computer."
+    : `${dl.state === "paused" ? "Paused" : dl.state === "error" ? "Stopped" : "Downloading"}: ${fmtGB(done)} of ${fmtGB(total)}`;
+  $("#setup-progress-file").textContent = busy && dl.file ? dl.file : "";
+
+  const err = $("#setup-error");
+  err.classList.toggle("hidden", dl.state !== "error");
+  err.textContent = dl.state === "error" ? `${dl.error}\nWhat was downloaded so far is kept. Try again continues from there.` : "";
+
+  const start = $("#setup-start");
+  start.classList.toggle("hidden", busy || ready);
+  start.textContent = dl.state === "paused" ? "Resume" : dl.state === "error" ? "Try again" : `Download ${fmtGB(want.missing)}`;
+  start.disabled = !d.accepted || (d.free_bytes != null && d.free_bytes < want.missing && !d.fake);
+  $("#setup-pause").classList.toggle("hidden", !busy);
+  const go = $("#setup-continue");
+  go.classList.toggle("hidden", !ready || d.restart_needed);
+  $("#setup-hint").textContent = ready && d.restart_needed
+    ? "The models are in a folder chosen after this start. Close Caster.Ink and start it again to use them."
+    : busy ? "You can close Caster.Ink while this runs. The next start continues from where it stopped." : "";
+}
+
+async function saveSetupFolder(path) {
+  const r = await act(() => post("/api/machine-settings", { changes: { models_dir: path } }), "Models folder saved");
+  if (!r) return;
+  delete $("#setup-folder").dataset.dirty;
+  await refreshSetup();
+}
+
+function bindSetup() {
+  const root = $("#setup");
+  $("#setup-agree").addEventListener("change", (e) => { $("#setup-accept").disabled = !e.target.checked; });
+  $("#setup-accept").addEventListener("click", async () => { if (await act(() => post("/api/setup/accept"))) refreshSetup(); });
+  $("#setup-start").addEventListener("click", async () => {
+    if (await act(() => post("/api/setup/download", { optional: [...state.setupOptional] }))) refreshSetup();
+  });
+  $("#setup-pause").addEventListener("click", async () => { if (await act(() => post("/api/setup/pause"))) refreshSetup(); });
+  $("#setup-continue").addEventListener("click", () => {
+    state.setupOpen = false;
+    document.body.classList.remove("in-setup");
+    root.classList.add("hidden");
+    updateTokens();  // the token counter needs the concept model's tokenizer, which is there now
+  });
+  root.addEventListener("click", async (e) => {
+    const l = e.target.closest("[data-licence]");
+    if (l) await act(() => post("/api/setup/open-licence", { id: l.dataset.licence }));
+  });
+  root.addEventListener("change", (e) => {
+    const box = e.target.closest("[data-optional]");
+    if (!box) return;
+    if (box.checked) state.setupOptional.add(box.dataset.optional); else state.setupOptional.delete(box.dataset.optional);
+    if (state.setup) renderSetup(state.setup);
+  });
+  const folder = $("#setup-folder");
+  folder.addEventListener("input", () => { folder.dataset.dirty = "1"; $("#setup-folder-save").classList.remove("hidden"); });
+  folder.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); saveSetupFolder(folder.value); }
+    else if (e.key === "Escape") { delete folder.dataset.dirty; folder.blur(); if (state.setup) renderSetup(state.setup); }
+  });
+  $("#setup-folder-save").addEventListener("click", () => saveSetupFolder(folder.value));
+  $("#setup-folder-browse").addEventListener("click", async () => {
+    const r = await act(() => post("/api/machine-settings/pick", { key: "models_dir" }));
+    if (r && r.path) saveSetupFolder(r.path);
+  });
+}
+
 /* ---------------- status bar + GPU banner ---------------- */
 function stageText(job) {
   const p = job.progress || {};
@@ -1020,6 +1174,7 @@ function jobRow(j, where, i = 0, n = 0, extra = "") {
 function bind() {
   bindChoices();
   bindSettings();
+  bindSetup();
   $("#run-retry").addEventListener("click", () => retryRun(false));
   $("#run-retry-safe").addEventListener("click", () => retryRun(true));
   $("#run-open-memory").addEventListener("click", openMemorySettings);
@@ -1373,7 +1528,8 @@ if (window.pywebview && window.pywebview.api) initWindowChrome();  // in case th
 async function tick() {
   try {
     await pollStatus();
-    if (state.tab === "create") await refreshRun();
+    if (state.setupOpen) await refreshSetup();  // the first-run screen covers the tabs: nothing under it is refreshed
+    else if (state.tab === "create") await refreshRun();
     else if (state.tab === "library") await refreshLibrary();
     else if (state.tab === "queue") await refreshQueue();
     else if (state.tab === "settings") await refreshSettings();
@@ -1391,6 +1547,8 @@ async function init() {
   try {
     state.info = await get("/api/info");
     $("#fake-badge").classList.toggle("hidden", !state.info.fake);
+    try { await refreshSetup(); }  // shows the first-run screen when a model is missing
+    catch (e) { console.warn("first-run check:", e.message); }  // the website demo's tapes have no such answer
     state.styles = (await get("/api/styles")).styles;
     try { applyChoices((await get("/api/settings")).choices); }
     catch (e) { toast(`Couldn't load your remembered choices: ${e.message}`, true); }  // the defaults still work

@@ -41,6 +41,9 @@ AUTO_SAFE_RETRY = ("batches", "all")
 # the frameless window misbehaves. Read when the window is made, so a change applies at the next start. On Windows
 # this setting doesn't exist: it is not written to the file, not read, and saving it is refused.
 WINDOW_DEFAULTS = {"linux_system_title_bar": False}
+# First run (2026-11-16): which version of the licence text was accepted before the model download, and when
+# ({"version": 1, "at": "2026-11-16T20:15:00"}). Not in a fresh file: the key appears when the licences are accepted.
+LICENCES_KEY = "licences_accepted"
 
 _ROOT = Path(__file__).resolve().parents[1]  # the app folder (config.ROOT; not imported to keep this module standalone)
 _lock = threading.Lock()
@@ -103,7 +106,25 @@ def load() -> dict:
             data[key] = _clean_memory(key, raw[key])
         except (KeyError, ValueError):
             pass  # missing or broken: the default stays
+    accepted = raw.get(LICENCES_KEY)
+    if isinstance(accepted, dict) and isinstance(accepted.get("version"), int):
+        data[LICENCES_KEY] = {"version": accepted["version"], "at": str(accepted.get("at") or "")}
     return data
+
+
+def licences_accepted():
+    """{"version", "at"} of the accepted licence text, or None when nothing was accepted on this computer."""
+    return load().get(LICENCES_KEY)
+
+
+def accept_licences(version: int) -> dict:
+    """Record that this version of the licence text was accepted now. Returns what was stored."""
+    import time
+    with _lock:
+        data = load()
+        data[LICENCES_KEY] = {"version": int(version), "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+        _write(data)
+        return data[LICENCES_KEY]
 
 
 def memory_settings() -> dict:

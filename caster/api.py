@@ -89,6 +89,14 @@ class RetryIn(BaseModel):
     safe: bool = False
 
 
+class SetupDownloadIn(BaseModel):
+    optional: list[str] = []
+
+
+class LicenceIn(BaseModel):
+    id: str
+
+
 class ExportIn(BaseModel):
     format: str
     height_mm: float
@@ -104,8 +112,13 @@ ESTIMATES_S = {
 }
 
 
-def create_app(service, ui_dir: Path = None, fake: bool = False) -> FastAPI:
+def create_app(service, ui_dir: Path = None, fake: bool = False, setup=None) -> FastAPI:
+    """`setup` is the first-run screen's backend (setup_page.Setup). Left out, the screen is off."""
     app = FastAPI(title="Caster.Ink", docs_url="/api/docs", redoc_url=None)
+    if setup is None:
+        from .setup_page import Setup
+        setup = Setup("off")
+    app.state.setup = setup
 
     @app.get("/api/info")
     def info():
@@ -298,6 +311,30 @@ def create_app(service, ui_dir: Path = None, fake: bool = False) -> FastAPI:
     @app.post("/api/open")
     def open_thing(body: OpenIn):
         return {"opened": call(settings_page.open_path, service, body.what)}
+
+    # ---- first run: licences, then the model download (caster/setup_page.py) -------------------
+    @app.get("/api/setup/status")
+    def setup_status():
+        return setup.describe()
+
+    @app.post("/api/setup/accept")
+    def setup_accept():
+        return call(setup.accept)
+
+    @app.post("/api/setup/download")
+    def setup_download(body: SetupDownloadIn):
+        """Starts the download, or continues a paused or failed one."""
+        return call(setup.start, body.optional)
+
+    @app.post("/api/setup/pause")
+    def setup_pause():
+        return call(setup.pause)
+
+    @app.post("/api/setup/open-licence")
+    def setup_open_licence(body: LicenceIn):
+        """One of the licence pages on the first-run screen, opened in the default browser. Takes an id, not an
+        address, so nothing else can be opened through it."""
+        return {"opened": call(setup.open_licence, body.id)}
 
     @app.get("/api/runs/{run_id}/printcheck")
     def printcheck(run_id: str, height_mm: float):

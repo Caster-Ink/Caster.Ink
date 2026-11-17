@@ -50,6 +50,51 @@
     </div>
   </div>
 
+  <!-- First run: licences, then the model download. Shown by app.js when /api/setup/status says a model is missing
+       (caster/setup_page.py). It covers everything under the top bar. -->
+  <section id="setup" class="setup hidden" aria-labelledby="setup-title">
+    <div class="setup-inner">
+      <div class="settings-head">
+        <h2 id="setup-title">Set up Caster.Ink</h2>
+        <span class="hint">Caster.Ink needs its models before it can draw or cast. This happens once.</span>
+      </div>
+
+      <section class="panel set-section">
+        <h3 class="panel-title">1. Licences <span id="setup-accepted" class="tag tag-ok hidden"></span></h3>
+        <p id="setup-note" class="hint"></p>
+        <div id="setup-licences" class="setup-licences"></div>
+        <label id="setup-agree-line" class="check"><input id="setup-agree" type="checkbox"><span id="setup-agree-text"></span></label>
+        <div class="row-actions"><button id="setup-accept" class="btn btn-primary" disabled>Accept</button></div>
+      </section>
+
+      <section id="setup-download" class="panel set-section">
+        <h3 class="panel-title">2. Download the models</h3>
+        <div id="setup-models" class="setup-models"></div>
+        <div class="field-label">Models folder</div>
+        <div class="set-row">
+          <input id="setup-folder" class="set-path" type="text" spellcheck="false" autocomplete="off">
+          <button id="setup-folder-save" class="btn btn-primary hidden">Save</button>
+          <button id="setup-folder-browse" class="btn">Change…</button>
+        </div>
+        <div id="setup-space" class="set-status"></div>
+        <div id="setup-progress" class="progress hidden">
+          <div class="progress-top">
+            <div id="setup-progress-label" class="progress-label"></div>
+            <div id="setup-progress-file" class="progress-time"></div>
+          </div>
+          <div class="bar"><div id="setup-bar" class="bar-fill"></div></div>
+        </div>
+        <div id="setup-error" class="error selectable hidden"></div>
+        <div class="row-actions">
+          <button id="setup-start" class="btn btn-primary">Download</button>
+          <button id="setup-pause" class="btn hidden">Pause</button>
+          <button id="setup-continue" class="btn btn-primary hidden">Start using Caster.Ink</button>
+          <span id="setup-hint" class="hint"></span>
+        </div>
+      </section>
+    </div>
+  </section>
+
   <main>
     <!-- ============================== CREATE ============================== -->
     <section id="screen-create" class="screen active">
