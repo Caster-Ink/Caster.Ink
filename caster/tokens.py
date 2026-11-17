@@ -20,7 +20,13 @@ _comma = None
 
 
 def tokenizer_dir():
-    found = sorted((config.MODELS / "hf" / "hub" / "models--stabilityai--stable-diffusion-xl-base-1.0" / "snapshots").glob("*/tokenizer"))
+    from . import downloads
+    from .engines.concept import BASE
+    snapshots = config.MODELS / "hf" / "hub" / "models--stabilityai--stable-diffusion-xl-base-1.0" / "snapshots"
+    pinned = snapshots / (downloads.revision(BASE) or "") / "tokenizer"  # the revision the engine loads
+    if pinned.is_dir():
+        return pinned
+    found = sorted(snapshots.glob("*/tokenizer"))  # a models folder from before revisions were pinned
     if not found:
         raise ValueError("the concept model's tokenizer isn't on disk")
     return found[0]

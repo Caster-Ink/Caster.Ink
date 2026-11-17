@@ -76,9 +76,12 @@ class ConceptEngine(Engine):
         from huggingface_hub import hf_hub_download, snapshot_download
 
         ctx.progress("loading concept model", None)
-        base = snapshot_download(BASE, allow_patterns=BASE_PATTERNS)
-        vae_path = snapshot_download(VAE, allow_patterns=["config.json", "diffusion_pytorch_model.safetensors"])
-        lora = hf_hub_download(*LIGHTNING)
+        # Each model at the exact revision in caster/models_manifest.json (None, the newest, if it isn't listed).
+        from ..downloads import revision
+        base = snapshot_download(BASE, allow_patterns=BASE_PATTERNS, revision=revision(BASE))
+        vae_path = snapshot_download(VAE, allow_patterns=["config.json", "diffusion_pytorch_model.safetensors"],
+                                     revision=revision(VAE))
+        lora = hf_hub_download(*LIGHTNING, revision=revision(LIGHTNING[0]))
         vae = AutoencoderKL.from_pretrained(vae_path, torch_dtype=torch.float16)
         pipe = StableDiffusionXLPipeline.from_pretrained(base, vae=vae, torch_dtype=torch.float16,
                                                          variant="fp16", use_safetensors=True)

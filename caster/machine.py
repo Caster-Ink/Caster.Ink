@@ -10,7 +10,8 @@ isn't set. ComfyUI isn't looked for there (the Comfy Desktop lookups are Windows
 Settings, and its Python then defaults to .venv/bin/python inside it, or venv/bin/python when only that exists.
 
 A value is either "default" or a full path. "default" is worked out each time it is read, so a default library
-keeps following the app folder until someone picks another one in Settings. Only comfy_model_paths_file may also
+keeps following the app folder (in an installed copy: the install folder, see data_root) until someone picks
+another one in Settings. Only comfy_model_paths_file may also
 be "" (don't pass a model-paths file to ComfyUI).
 
 Library settings (remembered switches, export folder, export height) are a different thing: they stay in
@@ -145,12 +146,21 @@ def _write(data: dict) -> None:
 
 # ---- defaults -----------------------------------------------------------------------------------
 
+def data_root() -> Path:
+    """The folder that holds the default library, models, logs and ComfyUI runtime folders.
+
+    A git checkout: the app folder, as before. An installed copy (2026-11-16): its launcher sets CASTER_HOME to the
+    install folder, so these folders sit beside the version folders and replacing a version never touches them."""
+    home = (os.environ.get("CASTER_HOME") or "").strip()
+    return Path(home) if home else _ROOT
+
+
 def default_library() -> Path:
-    return _ROOT / "library"
+    return data_root() / "library"
 
 
 def default_models() -> Path:
-    return _ROOT / "models"
+    return data_root() / "models"
 
 
 def comfy_desktop_dir() -> Path:

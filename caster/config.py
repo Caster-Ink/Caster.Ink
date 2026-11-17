@@ -6,7 +6,10 @@ from pathlib import Path
 
 from . import machine
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1]  # the code: a git checkout, or an installed copy's versions\<n> folder
+# Where logs and the ComfyUI runtime folder go. A git checkout: ROOT. An installed copy: the install folder
+# (CASTER_HOME, set by the launcher), beside the version folders. Read once per process.
+DATA = machine.data_root()
 VENDOR_HUNYUAN = ROOT / "vendor" / "Hunyuan3D-2GP"
 # Read once per process from the machine settings (%APPDATA%\Caster.Ink): a change takes effect at the next start.
 MODELS = machine.resolve().models_dir
@@ -15,8 +18,10 @@ ICON = ROOT / "branding" / "logo" / "caster.ico"
 
 # ComfyUI, used read-only through a private instance. Its settings, input and output stay untouched (see
 # engines/comfy.py). Where it is comes from the machine settings: see comfy_paths().
-COMFY_RUNTIME = ROOT / "runtime" / "comfy"
-LOG_DIR = ROOT / "logs"
+COMFY_RUNTIME = DATA / "runtime" / "comfy"
+LOG_DIR = DATA / "logs"
+# An installed copy has no git: the build script writes this file ("version=0.1.0" and "commit=abc1234" lines).
+VERSION_FILE = ROOT / "VERSION"
 LOG_FILE = LOG_DIR / "caster.log"
 LOG_ROTATE_BYTES = 5 * 1024 * 1024
 

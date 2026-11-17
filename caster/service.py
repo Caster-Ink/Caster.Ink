@@ -96,6 +96,16 @@ def _open_in_browser(url: str) -> None:
 
 
 def _commit() -> str:
+    """The commit this code was built from, for failure reports. An installed copy reads it from its VERSION file
+    (no git there); a git checkout asks git."""
+    try:
+        for line in config.VERSION_FILE.read_text(encoding="utf-8").splitlines():
+            key, _, value = line.partition("=")
+            if key.strip() == "commit":
+                return value.strip() or "unknown"
+        return "unknown"  # a VERSION file without a commit line: an installed copy, so don't ask git
+    except OSError:
+        pass  # no VERSION file: a git checkout
     try:
         out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(config.ROOT), capture_output=True,
                              text=True, timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -295,7 +305,7 @@ class Service:
         except OSError:
             return None, None
         try:
-            rel = path.resolve().relative_to(config.ROOT.resolve())
+            rel = path.resolve().relative_to(config.DATA.resolve())  # "logs\reports\...", as the message shows it
         except ValueError:
             rel = path
         return str(rel), str(path.resolve())
