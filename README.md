@@ -20,8 +20,10 @@ isn't invented from the front alone.
 This is a personal project, built and tested on one machine. Read this list before installing.
 
 - **Windows only.** The app uses Windows APIs for its window, dialogs and process handling. Tested on Windows 11.
-  A Linux version is being worked on and does not run yet: so far only the process and memory handling has a Linux
-  version, tested in a Docker container with fake engines (see Tests), not on a real Linux desktop.
+  A Linux version is being worked on and is not ready: the window (Qt), the process and memory handling and the
+  settings have Linux versions, tested in a Docker container with fake engines and without a screen (see Tests),
+  not on a real Linux desktop. Installing the models and building the Hunyuan3D extensions on Linux has not been
+  tried, and there is no Linux package yet (an AppImage is planned).
 - **NVIDIA GPU with 6 GB of video memory or more.** Developed on an RTX 2060 (6 GB, laptop). A cast takes about
   4 minutes there and peaks at about 5.8 GB of video memory. Other GPUs have not been tested.
 - **Memory for a cast.** Measured on the development machine (32 GB of RAM, one image): the 3D models used about
@@ -119,6 +121,9 @@ The gear button at the top right opens Settings. They are saved on this computer
   of memory. When they are loaded, they are unloaded first and loaded again for the shape, which can take about
   40-104 s longer. *Retry in safe mode by itself* chooses which casts retry that way after running out of memory
   during the cutout: batches only (the default), or batches and single casts.
+- **Window** (Linux only). *Use the desktop's title bar* replaces Caster.Ink's own top bar and window buttons with
+  the desktop's, for a desktop where moving, resizing or snapping the window doesn't work well. It applies the
+  next time you start Caster.Ink.
 
 A library or models folder left on "Default" follows the project folder, so it still works if you move the
 project. ComfyUI on "Default" is looked up again each time.
@@ -149,7 +154,7 @@ The ComfyUI section in Settings says what's missing. On the development machine 
 The tests use fake engines: no GPU or models needed. They never touch your real library or settings file.
 
 The same tests on Linux, in a Docker container (Docker Desktop must be running; the first run builds an image
-that takes about 1.6 GB of disk space):
+whose size on disk is given by `docker images caster-linux-tests`):
 
 ```powershell
 powershell -File tests\linux\run.ps1

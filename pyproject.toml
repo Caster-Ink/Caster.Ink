@@ -21,6 +21,13 @@ dependencies = [
     # app
     "fastapi", "uvicorn", "python-multipart", "send2trash", "truststore",
     "psutil",  # the out-of-memory message names the programs holding memory (framing.memory_users)
+    # the desktop window (caster/app.py): pywebview, with Edge WebView2 through pythonnet on Windows and Qt's
+    # Chromium (PyQt6) on Linux. The pinned versions are the ones the window was built and hand-tested with.
+    "pywebview==6.2.1",
+    "pythonnet==3.1.0; sys_platform == 'win32'",
+    "PyQt6; sys_platform == 'linux'",
+    "PyQt6-WebEngine; sys_platform == 'linux'",
+    "QtPy; sys_platform == 'linux'",
 ]
 
 [project.optional-dependencies]
