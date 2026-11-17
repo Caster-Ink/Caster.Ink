@@ -59,7 +59,11 @@ def describe(service) -> dict:
     stored = machine.load()
     resolved = machine.resolve(stored)
     models_next = resolved.models_dir
+    # Linux only: the switch to the desktop's own title bar. On Windows there is no "window" entry at all, and the
+    # page keeps that section hidden.
+    window = {"window": machine.window_settings()} if machine._LINUX else {}
     return {
+        **window,
         "file": str(machine.settings_file()),
         "stored": stored,
         "resolved": {k: _s(getattr(resolved, k)) for k in machine.PATH_KEYS},
@@ -75,13 +79,15 @@ def describe(service) -> dict:
 
 def apply(service, changes: dict) -> dict:
     """Save the given settings. The library is switched first, so a refused switch saves nothing."""
-    unknown = set(changes) - set(machine.PATH_KEYS) - set(machine.MEMORY_DEFAULTS)
+    values = machine.value_defaults()  # memory settings, and on Linux the window switch
+    unknown = set(changes) - set(machine.PATH_KEYS) - set(values)
     if unknown:
         raise ValueError(f"unknown setting: {', '.join(sorted(unknown))}")
-    memory = {k: v for k, v in changes.items() if k in machine.MEMORY_DEFAULTS}
-    changes = {k: v for k, v in changes.items() if k not in machine.MEMORY_DEFAULTS}
+    memory = {k: v for k, v in changes.items() if k in values}
+    changes = {k: v for k, v in changes.items() if k not in values}
     if memory:
-        machine.save(**memory)  # checked by machine._clean_memory; applies to the next cast or failure
+        # checked by machine._clean_memory; memory applies to the next cast or failure, the window at the next start
+        machine.save(**memory)
     clean = {}
     for key, value in changes.items():
         value = (value or "").strip().strip('"') if isinstance(value, str) else value

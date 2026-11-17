@@ -384,6 +384,15 @@
           </select>
         </section>
 
+        <!-- Linux only: app.js shows this section when the server sends a "window" entry (caster/settings_page.py) -->
+        <section id="set-window" class="panel set-section hidden">
+          <h3 class="panel-title">Window</h3>
+          <p class="hint">Caster.Ink draws its own top bar and window buttons. If moving, resizing or snapping the
+            window doesn't work well on your desktop, use the desktop's own title bar instead.
+            A change applies the next time you start Caster.Ink.</p>
+          <label class="check"><input id="set-system-title-bar" type="checkbox"><span><strong>Use the desktop's title bar</strong></span></label>
+        </section>
+
         <section class="panel set-section">
           <h3 class="panel-title">Log and version</h3>
           <div class="row-actions"><button class="btn btn-sm" data-open="log">Open the log file</button>

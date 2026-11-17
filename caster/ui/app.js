@@ -196,6 +196,10 @@ function renderSettings(d) {
   $("#set-safe-always").checked = !!mem.safe_mode_always;
   $("#set-auto-retry").value = mem.auto_safe_retry || "batches";
 
+  const win = d.window;  // sent on Linux only: the switch to the desktop's own title bar
+  $("#set-window").classList.toggle("hidden", !win);
+  if (win) $("#set-system-title-bar").checked = !!win.linux_system_title_bar;
+
   $("#set-log").textContent = d.log_file;
   $("#set-version").textContent = state.info ? `Caster.Ink ${state.info.version}` : "";
 }
@@ -232,6 +236,7 @@ function bindSettings() {
   $("#settings-btn").addEventListener("click", () => showTab("settings"));
   $("#set-safe-always").addEventListener("change", (e) => saveMemory("safe_mode_always", e.target.checked));
   $("#set-auto-retry").addEventListener("change", (e) => saveMemory("auto_safe_retry", e.target.value));
+  $("#set-system-title-bar").addEventListener("change", (e) => saveMemory("linux_system_title_bar", e.target.checked));
   const screen = $("#screen-settings");
   screen.addEventListener("click", async (e) => {
     const open = e.target.closest("[data-open]");
