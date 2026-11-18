@@ -1,6 +1,9 @@
 /* The demo bar above the app, the hint box, and the phone view. Uses the app's own colour tokens from
    /demo/ui/style.css. */
+/* position + z-index: the bar stays above the app's own overlays (the Library details sheet is z-index 50), so the
+   "Demo" label is always visible and its buttons (like "Use the edited shape") can be clicked while a sheet is open. */
 .demo-bar {
+  position: relative; z-index: 60;
   flex: none; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
   padding: 6px 20px; background: var(--panel-2); border-bottom: 1px solid var(--line);
   color: var(--text-2); font-size: 13px;

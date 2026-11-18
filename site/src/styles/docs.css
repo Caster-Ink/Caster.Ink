@@ -1,0 +1,29 @@
+/* The docs (Starlight) in the app's colours, taken from site.css (which takes them from caster/ui/style.css). */
+:root, ::backdrop {
+  --sl-color-white: #f4f1ec;
+  --sl-color-gray-1: #e9e6e1;
+  --sl-color-gray-2: #a8a49d;
+  --sl-color-gray-3: #77736d;
+  --sl-color-gray-4: #4a4f58;
+  --sl-color-gray-5: #333943;
+  --sl-color-gray-6: #20242a;
+  --sl-color-black: #14161a;
+
+  --sl-color-accent-low: #3a2512;
+  --sl-color-accent: #e08a3c;
+  --sl-color-accent-high: #f0a75e;
+
+  --sl-color-bg-nav: #1b1e23;
+  --sl-color-bg-sidebar: #171a1e;
+  --sl-color-hairline-light: #333943;
+  --sl-color-hairline-shade: #14161a;
+
+  --sl-font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --sl-font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+
+/* The title in the header in plain text colour, like the site's own header. */
+.site-title { color: var(--sl-color-white); }
+
+/* Screenshots: a thin frame like the app window on the Home page. */
+.sl-markdown-content img { border: 1px solid var(--sl-color-gray-5); border-radius: 8px; }

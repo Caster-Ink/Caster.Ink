@@ -15,7 +15,12 @@ round trip.
 **This website** now has a demo you can click through: the real app, playing back recordings of real runs. Try it on
 the [Home page](/).
 
-**Before the release:** a step that shows each model's licence before it downloads, a test of the whole install on a
-fresh machine, and the supporter pre-release updates. The [roadmap](/roadmap/) has the full list.
+**The docs** cover installing, every part of the app, Settings and troubleshooting: [caster.ink/docs](/docs/).
+
+**Since then:** a Windows setup program, and a first-start screen that shows each model's licence and asks you to
+accept it before anything downloads. Both come with the first release.
+
+**Before the release:** a test of the whole install on a fresh machine, and the supporter pre-release updates. The
+[roadmap](/roadmap/) has the full list.
 
 The code goes public on GitHub together with the first release.

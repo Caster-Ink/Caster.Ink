@@ -17,3 +17,15 @@ export const SITE = {
   umamiSrc: "",
   umamiWebsiteId: "",
 };
+
+// The site's navigation, shared by the site pages (layouts/Base.astro) and the docs header
+// (components/docs/SiteNav.astro). There is no "Demo" item: the demo is on Home, and /demo/ is reached from there.
+export const SITE_NAV = [
+  { href: "/", label: "Home" },
+  { href: "/download/", label: "Download" },
+  { href: "/docs/", label: "Docs" },
+  { href: "/roadmap/", label: "Roadmap" },
+  { href: "/news/", label: "News" },
+  { href: "/support/", label: "Support" },
+  { href: "/supporters/", label: "Supporters" },
+];

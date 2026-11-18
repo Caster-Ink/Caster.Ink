@@ -2,19 +2,11 @@
 // Every page except the demo: header with navigation, footer with the licence and privacy lines.
 // There is no "Demo" item in the navigation (the demo is on Home; /demo/ is reached from there).
 import "../styles/site.css";
-import { SITE } from "../config.mjs";
+import { SITE, SITE_NAV as nav } from "../config.mjs";
 
 interface Props { title?: string; description?: string; noindex?: boolean; }
 const { title, noindex = false, description = "Caster.Ink turns a short description or an image into a textured 3D model, on your own computer. Free and open source." } = Astro.props;
 const path = Astro.url.pathname.replace(/\/+$/, "") || "/";
-const nav = [
-  { href: "/", label: "Home" },
-  { href: "/download/", label: "Download" },
-  { href: "/roadmap/", label: "Roadmap" },
-  { href: "/news/", label: "News" },
-  { href: "/support/", label: "Support" },
-  { href: "/supporters/", label: "Supporters" },
-];
 const current = (href: string) => (href === "/" ? path === "/" : path.startsWith(href.replace(/\/$/, "")));
 ---
 <!doctype html>

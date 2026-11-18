@@ -1,0 +1,15 @@
+---
+// Replaces Starlight's social icons in the docs header (and in its phone menu) with the site's own navigation,
+// so the docs link back to the rest of caster.ink. "Docs" itself is left out: the docs title already links there.
+import { SITE, SITE_NAV } from "../../config.mjs";
+---
+<nav class="site-nav" aria-label="Site">
+  {SITE_NAV.filter((n) => n.href !== "/docs/").map((n) => <a href={n.href}>{n.label}</a>)}
+  <a href={SITE.repo}>GitHub</a>
+</nav>
+
+<style>
+  .site-nav { display: flex; flex-wrap: wrap; gap: 2px 4px; align-items: center; }
+  .site-nav a { color: var(--sl-color-gray-2); text-decoration: none; padding: 4px 8px; border-radius: 6px; font-size: var(--sl-text-sm); }
+  .site-nav a:hover { color: var(--sl-color-white); background: var(--sl-color-gray-6); }
+</style>

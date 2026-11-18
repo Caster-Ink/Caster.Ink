@@ -1,4 +1,5 @@
 import { defineConfig } from "astro/config";
+import starlight from "@astrojs/starlight";
 
 // In `astro dev`, files in public/ are only served by their exact path, so /demo/ would 404 although
 // public/demo/index.html exists. Real web servers (and the built dist/ folder) map /demo/ to index.html.
@@ -29,8 +30,32 @@ const geoInDev = {
   },
 };
 
+// The user guide: Starlight serves src/content/docs/docs/ at /docs/. Sidebar groups follow the folders; each page's
+// `sidebar.order` sets its place in the group.
+const docs = starlight({
+  title: "Caster.Ink docs",
+  logo: { src: "./src/assets/caster-ink-logo.png", alt: "" },
+  favicon: "/caster-ink-logo.png",
+  customCss: ["./src/styles/docs.css"],
+  components: {
+    SocialIcons: "./src/components/docs/SiteNav.astro",
+    ThemeProvider: "./src/components/docs/DarkTheme.astro",
+    ThemeSelect: "./src/components/docs/NoThemeSelect.astro",
+  },
+  // The rest of the site isn't Starlight, so a docs-styled "page not found" would be wrong for it.
+  disable404Route: true,
+  sidebar: [
+    { label: "Start here", link: "/docs/" },
+    { label: "Getting started", items: [{ autogenerate: { directory: "docs/getting-started" } }] },
+    { label: "Using Caster.Ink", items: [{ autogenerate: { directory: "docs/using" } }] },
+    { label: "Settings", link: "/docs/settings/" },
+    { label: "Help", items: [{ autogenerate: { directory: "docs/help" } }] },
+  ],
+});
+
 // The site builds to plain files in dist/, which get sent to the host as a folder.
 export default defineConfig({
   site: "https://caster.ink",
+  integrations: [docs],
   vite: { plugins: [demoIndexInDev, geoInDev] },
 });

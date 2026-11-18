@@ -15,6 +15,10 @@ Optional review stops let you brush the cutout by hand before the shape step and
 before texturing. **Extra views** (needs ComfyUI, see below) makes back and side views, so the back of a model
 isn't invented from the front alone.
 
+**The user guide is at [caster.ink/docs](https://caster.ink/docs/)** (its source is `site\src\content\docs\docs\`):
+installing, the first start, every part of the app, Settings, troubleshooting and the licences. This README is for
+building and running Caster.Ink from source and working on it.
+
 ## Status and requirements
 
 This is a personal project, built and tested on one machine. Read this list before installing.
@@ -178,48 +182,18 @@ Other ways to start it:
 
 ## Settings
 
-The gear button at the top right opens Settings. They are saved on this computer in
-`%APPDATA%\Caster.Ink\settings.json`, which Caster.Ink creates the first time it starts. (The Linux code uses
-`~/.config/Caster.Ink/settings.json`, or `$XDG_CONFIG_HOME/Caster.Ink/` when that variable is set.)
-
-- **Library folder.** Where your casts are kept. By default it's `library\` in the project folder (in an
-  installed copy, in the install folder). Choosing
-  another folder doesn't move or copy anything: Caster.Ink starts using that folder, and an empty one is fine.
-  The change applies at once, but only while nothing is queued or running.
-- **Models folder.** Where the model weights are. A change takes effect the next time you start Caster.Ink. The
-  models folder box on the setup screen changes this same setting.
-- **ComfyUI.** Its folder, its Python, its models folder and, for Comfy Desktop, its model-paths file. With
-  everything left on "Default", Caster.Ink looks for a single Comfy Desktop install.
-- **Memory.** *Always cast in safe mode* (off by default) makes each cast's cutout only while the 3D models are out
-  of memory. When they are loaded, they are unloaded first and loaded again for the shape, which can take about
-  40-104 s longer. *Retry in safe mode by itself* chooses which casts retry that way after running out of memory
-  during the cutout: batches only (the default), or batches and single casts.
-- **Window** (Linux only). *Use the desktop's title bar* replaces Caster.Ink's own top bar and window buttons with
-  the desktop's, for a desktop where moving, resizing or snapping the window doesn't work well. It applies the
-  next time you start Caster.Ink.
-
-A library or models folder left on "Default" follows the project folder (in an installed copy, the install
-folder), so it still works if you move the project. ComfyUI on "Default" is looked up again each time.
-
-The settings file also records that the model licences were accepted on the setup screen, and which version of
-that text it was.
+The gear button at the top right opens Settings: the library and models folders, ComfyUI, memory (safe mode) and,
+on Linux, the window. They are saved in `%APPDATA%\Caster.Ink\settings.json` (on Linux
+`~/.config/Caster.Ink/settings.json`, or `$XDG_CONFIG_HOME/Caster.Ink/`), which Caster.Ink creates the first time it
+starts; `CASTER_SETTINGS_DIR` points it at another folder (the tests use that). Every setting is described in the
+docs: [Settings](https://caster.ink/docs/settings/).
 
 ## Extra views and Solid windows (optional)
 
-These two features run Qwen-Image-Edit 2511 through a private, headless ComfyUI instance. Caster.Ink doesn't
-change your ComfyUI's own settings, input or output folders. You need:
-
-- ComfyUI (Comfy Desktop, the portable build or a manual install) with the
-  [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF) custom node.
-- These files in ComfyUI's models folder:
-  - `unet\qwen-image-edit-2511-Q4_K_M.gguf`
-  - `text_encoders\qwen_2.5_vl_7b_fp8_scaled.safetensors`
-  - `vae\qwen_image_vae.safetensors`
-  - `loras\qwen-image-edit-2511-multiple-angles-lora.safetensors`
-  - `loras\Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors`
-
-The ComfyUI section in Settings says what's missing. On the development machine each view takes about
-5.5 minutes, so Extra views adds about half an hour per object.
+These run Qwen-Image-Edit 2511 through a private, headless ComfyUI instance, and need ComfyUI with the ComfyUI-GGUF
+custom node plus five model files. The list, and how to use the views, are in the docs:
+[Extra views and Solid windows](https://caster.ink/docs/using/extra-views/). The file names are also in
+`caster\views.py`.
 
 ## Tests
 
@@ -258,12 +232,19 @@ npm install
 npm run dev
 ```
 
+The user guide is part of the site (Starlight, at `/docs/`): its pages are in `site\src\content\docs\docs\`.
+
+- `npm run shots` remakes the docs screenshots in `site\src\assets\docs\` with Playwright (run
+  `npx playwright install --only-shell chromium` once first). It plays the demo recordings and starts the app with
+  fake engines and a throwaway settings and data folder, rewrites folder paths to neutral examples under
+  `Users\you`, and refuses to save a screenshot that still shows the computer's user name or folders.
+- `npm run check-links` checks a built site (`npm run build` first) for broken internal links and images.
+
 ## Known weak spots
 
-- The back and sides of a model are invented from a single front image, so they can be wrong. Extra views helps.
-- The Low poly style doesn't come out very low poly.
-- Thin parts such as whiskers can come out as spiky geometry.
-- Library thumbnails show the input image, not a render of the model.
+The list, with what helps for each, is in the docs: [Known weak spots](https://caster.ink/docs/help/known-weak-spots/).
+In short: the back and sides are guessed from one front image unless Extra views is used, Low poly isn't very low
+poly, thin parts like whiskers can come out spiky, and Library thumbnails show the input image.
 
 ## Licence
 
