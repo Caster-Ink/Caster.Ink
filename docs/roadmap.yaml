@@ -10,7 +10,7 @@
 #   after:     a timing condition in plain words
 #   source:    the project note the item came from
 # tests/test_roadmap.py checks this file.
-updated: 2026-11-17
+updated: 2026-11-18
 
 areas: [app, ui, website, release, linux]
 
@@ -33,8 +33,8 @@ phases:
       - id: linux-build
         title: Linux build
         area: linux
-        status: open
-        needs: [decision]
+        status: waiting
+        needs: [hand-test]
         source: linux-build-assessment.md
         notes: >-
           Read-only assessment done 2026-11-12: Windows-only code in 5 files, caster/app.py the biggest.
@@ -66,7 +66,7 @@ phases:
           in the Docker container without a screen, nothing on a real Linux desktop yet): caster/window_linux.py
           (the page's window buttons, drag and edge resize handed to the desktop through Qt), the Settings switch,
           caster/app.py now holds what both systems share, the Windows window code moved unchanged to
-          caster/window_windows.py. The real Windows window after the move still needs the owner's hand check.
+          caster/window_windows.py. Hand-checked by the owner on 2026-11-18: the real Windows window works.
           Not done: the AppImage (its own plan: what goes inside, models, updates), building the Hunyuan extensions
           on Linux, the GPU busy threshold.
           Tester checks for the window, with python -m caster --fake (no GPU, models or torch): W1 the window opens,
@@ -88,7 +88,7 @@ phases:
         status: waiting
         needs: [hand-test]
         source: linux-appimage-plan.md
-        links: [linux-build, windows-installer, prerelease-updates-licence-key]
+        links: [linux-build, windows-installer, prerelease-updates-licence-key, windows-rasterizer-sm75]
         notes: >-
           Built 2026-11-17 in Docker on this computer: packaging\linux\build.ps1 makes
           dist\Caster.Ink-0.1.0-x86_64.AppImage, 3.17 GB (6.9 GB unpacked), in about 12 minutes. Inside: a private
@@ -120,7 +120,6 @@ phases:
           - "Hosting: a 3.2 GB file is over GitHub's 2 GB per release file (from memory, not checked). Where does it go?"
           - "FUSE: which FUSE package a double-click start needs with this runtime (type2-runtime 20251108) is untested; tester check P1 shows it. What does the download page say?"
           - "Hunyuan3D-2mv after the first run: same gap as item windows-installer."
-          - "Recompile the Windows rasterizer for RTX 20 to 40 as well?"
 
       # --- Windows installer ---
       - id: windows-installer
@@ -215,11 +214,62 @@ phases:
         open_questions:
           - How to test it without a bigger GPU (a rented cloud GPU, a tester, or ship it marked untested)?
 
+      - id: windows-rasterizer-sm75
+        title: The Windows rasterizer is built for RTX 20 / GTX 16 cards only
+        area: release
+        status: open
+        needs: [decision]
+        source: windows-installer-plan.md
+        links: [windows-installer, linux-appimage, bigger-gpu-preset]
+        notes: >-
+          The compiled custom_rasterizer module that the Windows setup program packs holds GPU code for one card
+          generation only (sm_75, read from the file on 2026-11-17), so RTX 30 and 40 cards are likely to fail at the
+          texture step ("no kernel image"; not tested on such a card). The Linux AppImage's copy is built for sm_75,
+          80, 86 and 89.
+        open_questions:
+          - Recompile the Windows module for RTX 20 to 40 as well?
+
+      - id: rerecord-cactus-car-tapes
+        title: Re-record the cactus and car demo tapes
+        area: website
+        status: open
+        needs: [gpu-ok]
+        source: caster-website-plan.md
+        links: [w2-real-recordings]
+        notes: >-
+          Noted by the owner 2026-11-15: the car's painting is off, with wonky colours in places (tape views2); the
+          cactus has a floating piece it shouldn't have (tape image2). The Blender tape (blender2) was made from that
+          cactus, so it needs redoing too, and so do the docs screenshots taken from these tapes (cutout review,
+          pieces review, Extra views). Ideas, untested: "Match front light" in the views review for the car; drop the
+          piece in the pieces review for the cactus. A GPU OK is needed before each recording.
+
+      - id: gpu-busy-recheck
+        title: The GPU busy check parks a job for any process on the card and never checks again
+        area: app
+        status: open
+        source: caster-website-plan.md
+        links: [linux-build]
+        notes: >-
+          Seen 2026-11-14: a job was parked as "GPU busy" because a process was on nvidia-smi's list (explorer.exe
+          once), and the app didn't check again later. Related: the Linux question about the 150 MiB threshold when
+          the card also draws the desktop (item linux-build).
+
+      - id: docs-loose-ends
+        title: Loose ends found while writing the docs
+        area: release
+        status: open
+        source: caster-website-plan.md
+        notes: >-
+          Found 2026-11-17: the Settings page says the models take "about 37 GB" (caster/ui/index.html; the model
+          manifest says about 20 GB); the app's failure report links a Discord invite while the website has none yet;
+          npm audit lists 17 findings in the website's packages (picomatch via astro, vite and mdx, and
+          gltf-transform), not fixed.
+
       - id: commit-final-tapes
         title: Commit the final demo tapes
         area: website
         status: open
-        depends_on: [w2-real-recordings]
+        depends_on: [w2-real-recordings, rerecord-cactus-car-tapes]
         source: caster-website-plan.md
         notes: recordings/ is git-ignored until then; the final tapes need a .gitignore exception.
 
@@ -244,10 +294,13 @@ phases:
       - id: roadmap-web-page
         title: Roadmap page on caster.ink
         area: website
-        status: open
+        status: in-progress
         needs: [decision]
         links: [w4-site-pages]
-        notes: Part of W4. Waits on the owner's description of the layout; nothing designed or built yet.
+        notes: >-
+          Part of W4. Built in the first pass on 2026-11-15 (site/src/pages/roadmap.astro) to the owner's layout: the
+          whole roadmap as a side-scrolling graphic on top, every item in full detail below. It reads this file and
+          leaves out each item's "source". Today it shows every item.
         open_questions:
           - Which items are shown publicly? (Decide together with the layout.)
 
@@ -268,15 +321,6 @@ phases:
           - How does the key reach the supporter? (Stripe's receipt can't carry it.)
           - Will the hosting server run the small update service? (Question 11 for the server's owner.)
           - 'What is a "build": a source snapshot, or a packaged installer?'
-
-      - id: w5-docs
-        title: "Website W5: full docs"
-        area: website
-        status: open
-        source: caster-website-plan.md
-        notes: >-
-          Install, first cast, every panel and switch, review stops, export and print check, the Blender round
-          trip, Settings, long prompts (token chunks, weighting), troubleshooting.
 
   - id: launch
     name: Launch
@@ -506,6 +550,62 @@ phases:
           pyproject.toml now lists pywebview 6.2.1 (both systems), pythonnet 3.1.0 (Windows only) and, for Linux
           only, PyQt6, PyQt6-WebEngine and QtPy. The two pinned versions are the ones installed in .venv. A fresh
           install from pyproject.toml has not been tried.
+
+      - id: match-front-light
+        title: '"Match front light" for Extra views in the views review'
+        area: app
+        status: done
+        done: 2026-11-15
+        notes: Commit 53c5a74.
+
+      - id: cutout-memory-safe-mode
+        title: Out-of-memory cutouts get an honest message, Retry and Safe mode
+        area: app
+        status: done
+        done: 2026-11-16
+        source: cutout-memory-overlap-parked.md
+        notes: >-
+          A cutout can run out of memory while the 3D models are loaded. The message now says which limit was hit,
+          the numbers, the likely cause and what to do. The cast page offers Retry and "Retry in safe mode" (the
+          cutout runs while the 3D models are out of memory); batch casts retry once in Safe mode on their own;
+          Settings has "Always cast in safe mode". A Safe-mode cast that fails again writes a report. GPU check
+          passed with a normal and a Safe-mode cast (commit 95eb7bc).
+
+      - id: w5-docs
+        title: "Website W5: full docs"
+        area: website
+        status: done
+        done: 2026-11-17
+        source: caster-website-plan.md
+        links: [rerecord-cactus-car-tapes]
+        notes: >-
+          22 pages in Starlight at /docs/: getting started, using every panel and switch, Settings, help and
+          troubleshooting, with 13 screenshots taken automatically from the demo tapes (commit f315176). The
+          screenshots from the cactus and car tapes need retaking after those are re-recorded.
+
+      - id: git-history-private-path
+        title: Remove a private file path from an early commit before the repo goes public
+        area: release
+        status: done
+        done: 2026-11-17
+        source: linux-appimage-plan.md
+        links: [launch]
+        notes: >-
+          A package lock file in one pushed commit had a local file path in its comments. The owner rewrote the
+          history and pushed it on 2026-11-17: the three commits from that one on are now 4bd1bb9, a50ca62 and
+          f315176, and none of them has the path (checked 2026-11-18). tests/test_no_local_paths.py now scans lock and
+          build files too.
+
+      - id: windows-window-after-move
+        title: Hand check of the Windows window after its code moved
+        area: ui
+        status: done
+        done: 2026-11-18
+        source: linux-window-plan.md
+        links: [linux-build]
+        notes: >-
+          On 2026-11-16 the Windows window code moved unchanged into caster/window_windows.py, so caster/app.py can
+          hold what Windows and Linux share. Hand-checked by the owner in the real window on 2026-11-18: it works.
 
       - id: licence-accept-step
         title: Licence accept step before model downloads
