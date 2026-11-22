@@ -42,5 +42,7 @@ branding/logo/rollback-2026-11-10/
 
 # The roadmap PDF: remade from docs/roadmap.yaml by docs/roadmap_pdf.py after every roadmap change
 docs/roadmap.pdf
+# The Linux tester guide PDF: made from docs/linux_tester_guide.html by docs/linux_tester_guide_pdf.py
+docs/linux-tester-guide.pdf
 
 # site/ has its own .gitignore (node_modules, dist, .astro, public/demo)

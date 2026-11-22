@@ -54,11 +54,14 @@ phases:
           caster/procs_windows.py. Linux tests: tests\linux\run.ps1.
           Not done: the window (caster/app.py), packaging, building the Hunyuan extensions, the GPU busy threshold.
           Tester checks, from a terminal: T1 nvidia-smi output on the idle desktop (decides the GPU busy threshold);
-          T2 one real cutout, its peak against the 12 GB cap (needs about 10 GB of free RAM, CPU only; the Linux
-          figure is unknown); T3 cat /proc/sys/vm/overcommit_memory. Once the app runs on Linux: T4 hard-kill Caster
-          while ComfyUI runs, ComfyUI and its children must be gone; T5 Open folder, Open log and the Discord link
-          open on her desktop; T6 if a real out-of-memory happens, send the message and the report (not to be
-          provoked).
+          T2 the cutout's memory peak against the 12 GB cap, read after the first real cast (check P4) from the
+          cast's recipe.json: peak_gb, lowest_free_gb, cap_gb (needs about 10 GB of free RAM; the Linux figure is
+          unknown); T3 cat /proc/sys/vm/overcommit_memory. Once the app runs on Linux: T4 hard-kill Caster while
+          ComfyUI runs (the main process found with pgrep -af run_module; the tester stops if it lists more than one
+          line), ComfyUI and its children must be gone; T5 Open folder, Open in Explorer and Open the log file open
+          on her desktop; T6 if a real out-of-memory happens, send the message and the report (not to be provoked),
+          and check that the report button and the Discord link open (the link only shows after a cast fails again
+          in Safe mode).
           Decided by the owner 2026-11-16: the Linux build is packaged as an AppImage (not Flatpak, not from source);
           the window uses Qt (PyQt6, QtWebEngine), not GTK; Caster's own top bar on Linux too, with a switch on the
           Settings page (Linux only, applies at the next start) to the desktop's own title bar.
