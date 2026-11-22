@@ -1,0 +1,306 @@
+<!-- The Linux tester guide's content. docs/linux_tester_guide_pdf.py wraps it in Caster.Ink's look, prints it and
+     turns the result boxes into form fields: docs/linux-tester-guide.pdf. The check ids (T1-T6, W1-W10, P1-P7) are the
+     ones in docs/roadmap.yaml, items linux-build and linux-appimage. Keep this file free of private details: the repo
+     will be public.
+     A result box is written as {{result ID | option, option | label for the notes | lines}}: one choice among the
+     options (radio buttons; the script adds "Not done" as the last one), then a notes field of that many lines
+     (0 = none). -->
+
+<div class="head"><img src="{{LOGO}}" alt=""><h1>Caster.Ink <span>Linux tester guide</span></h1>
+<div class="meta">AppImage 0.1.0<br>Written {{DATE}}</div></div>
+
+<div class="intro">
+<p>Thank you for testing. Caster.Ink has only ever run on Windows. The Linux version has been tested in Docker
+containers, not on a real Linux desktop, and no cast has run on Linux yet. This guide is a list of checks
+in the order to run them, with a short version of the docs at the end.</p>
+<p><b>Sending results.</b> This PDF is a form. Every check has a result box: click one choice (to change it, click
+another; <i>Not done</i> undoes a wrong click) and type notes or terminal output in the box below. Save the PDF and send it back. Or print it and write
+on it, or send a message with the check ids (for example "W3: fail, the bottom-left corner doesn't resize") and the
+terminal output. If a check can't be done on your machine, choose <i>Skipped</i> or say why. That is a useful result too.</p>
+<p><b>Times</b> in this guide were measured on the development computer (RTX 2060 6 GB, 32 GB RAM, Windows 11).
+They are not Linux measurements.</p>
+</div>
+
+<h2>Before you start</h2>
+<div class="cols">
+<div class="box"><div class="label">What the machine needs</div><ul>
+<li>An NVIDIA card with 6 GB of video memory or more, and NVIDIA's driver. AMD and Intel cards can't run the models.</li>
+<li>RAM: one Windows cast used 18&ndash;22 GB for the 3D models plus about 8.6 GB for the background removal. One measurement, not a tested minimum.</li>
+<li>Disk: about 20 GB for the models, plus 4.6 GB for Hunyuan3D-2mv (only for check P6), plus 7 GB if the AppImage has to be unpacked (see P1).</li>
+<li>An internet connection for the model download.</li>
+</ul></div>
+<div class="box"><div class="label">Where Caster.Ink puts things</div>
+<table class="kv">
+<tr><td><code>~/Caster.Ink/models</code></td><td>the models</td></tr>
+<tr><td><code>~/Caster.Ink/library</code></td><td>your casts</td></tr>
+<tr><td><code>~/Caster.Ink/logs</code></td><td><code>caster.log</code>, and <code>reports/</code> after a failure</td></tr>
+<tr><td><code>~/.config/Caster.Ink</code></td><td>settings (<code>$XDG_CONFIG_HOME/Caster.Ink</code> if set)</td></tr>
+</table>
+<p class="small">Nothing else in your home folder is written, apart from the system's own font and OpenGL caches
+in <code>~/.cache</code>. It doesn't add itself to the app menu. To remove it, delete the AppImage and these folders.</p>
+</div>
+</div>
+
+<div class="order"><div class="label">The order</div>
+<ol>
+<li><b>A</b> Terminal checks with nothing running: T1, T3</li>
+<li><b>B</b> Starting the AppImage: P1</li>
+<li><b>C</b> The window, with fake engines (no GPU, no models): P2 = W1&ndash;W10</li>
+<li><b>D</b> The first real start and the model download: P3</li>
+<li><b>E</b> Real casts: P4 with T2, P5, T5</li>
+<li><b>F</b> Extra views with your own ComfyUI: P6 with T4 (optional, slow)</li>
+<li><b>G</b> Only if it happens by itself: T6</li>
+</ol>
+<p class="small">P7 in the roadmap means "the T checks"; they are spread through A, E, F and G.</p></div>
+
+<!-- ======================================================================================================== -->
+<h2 class="part">A &middot; Terminal checks with nothing running</h2>
+
+<div class="check"><div class="ck-head"><span class="ck-id">T1</span><span class="ck-title">The GPU on your idle desktop</span></div>
+<p>With your usual desktop open and nothing else running (no games, no video, the browser closed if you can), run:</p>
+<pre>nvidia-smi</pre>
+<p><b>Why:</b> before each job, Caster.Ink waits if another program is on the GPU or more than 150 MiB of video memory
+is in use. When the NVIDIA card also draws the desktop, that may trip on every cast. This output decides the limit.</p>
+{{result T1 | Done, Skipped | Paste the whole output: | 5}}
+</div>
+
+<div class="check"><div class="ck-head"><span class="ck-id">T3</span><span class="ck-title">The kernel's memory overcommit mode</span></div>
+<pre>cat /proc/sys/vm/overcommit_memory</pre>
+<p>It prints one number, 0, 1 or 2. Caster.Ink works out free memory differently for mode 2.</p>
+{{result T3 | Done, Skipped | The number: | 1}}
+</div>
+
+<!-- ======================================================================================================== -->
+<h2 class="part">B &middot; Starting the AppImage</h2>
+
+<div class="check"><div class="ck-head"><span class="ck-id">P1</span><span class="ck-title">Start it by double-click and from a terminal</span></div>
+<p>Make the file executable, in your file manager (Properties, "allow executing as a program" or similar) or with:</p>
+<pre>chmod +x Caster.Ink-0.1.0-x86_64.AppImage</pre>
+<ol>
+<li>Double-click it in the file manager.</li>
+<li>Close it, then start it from a terminal: <code>./Caster.Ink-0.1.0-x86_64.AppImage</code></li>
+</ol>
+<p><b>Expected:</b> a window opens on <b>Set up Caster.Ink</b> (the licences). Don't accept anything yet; just close the
+window. That screen is check P3.</p>
+<p><b>If it doesn't start:</b> an AppImage needs FUSE. Which FUSE package this one needs hasn't been tested; please write
+down what the terminal says, which package you installed (if any) and whether that fixed it. Without FUSE, unpack it
+(about 7 GB) and use <code>squashfs-root/AppRun</code> instead of the AppImage for every later check:</p>
+<pre>./Caster.Ink-0.1.0-x86_64.AppImage --appimage-extract
+squashfs-root/AppRun</pre>
+{{result P1 | Pass, Fail, Needed FUSE help | Distribution and version, the error text, the FUSE package: | 3}}
+</div>
+
+<!-- ======================================================================================================== -->
+<h2 class="part">C &middot; The window, with fake engines</h2>
+<p class="lead">Check P2 is W1&ndash;W10 run from the AppImage. <code>--fake</code> uses stand-in engines: no GPU, no models,
+and no setup screen. A fake cast takes a moment and gives a plain coloured shape. <code>--library</code> keeps the fake
+casts out of your real library. Start it like this from a terminal, and keep that terminal open:</p>
+<pre>./Caster.Ink-0.1.0-x86_64.AppImage --fake --library ~/caster-fake-library</pre>
+<p class="small">When check C is done, close Caster.Ink. You can delete <code>~/caster-fake-library</code> afterwards.</p>
+
+<div class="grid2">
+<div class="check sm"><div class="ck-head"><span class="ck-id">W1</span><span class="ck-title">The window opens</span></div>
+<p>It opens centred on the screen, at a sensible size, with Caster.Ink's own dark top bar and three buttons at the right.</p>
+{{result W1 | Pass, Fail | | 2}}</div>
+
+<div class="check sm"><div class="ck-head"><span class="ck-id">W2</span><span class="ck-title">Drag, snap, tile</span></div>
+<p>Drag the window by the top bar. Drag it against a screen edge to snap it, and try your desktop's tiling keys.</p>
+{{result W2 | Pass, Fail | | 2}}</div>
+
+<div class="check sm"><div class="ck-head"><span class="ck-id">W3</span><span class="ck-title">Resize from all 8 edges</span></div>
+<p>Resize from the four sides and the four corners. Make it as small as it goes: it should stop at a minimum size.</p>
+{{result W3 | Pass, Fail | | 2}}</div>
+
+<div class="check sm"><div class="ck-head"><span class="ck-id">W4</span><span class="ck-title">Double-click and the buttons</span></div>
+<p>Double-click the top bar (maximizes, again restores). Then the three buttons: minimize, maximize/restore, close
+(start it again after close).</p>
+{{result W4 | Pass, Fail | | 2}}</div>
+
+<div class="check sm"><div class="ck-head"><span class="ck-id">W5</span><span class="ck-title">Maximize with the keyboard</span></div>
+<p>Maximize and restore with your desktop's own shortcut. Each time, hover over the middle button: its tooltip
+should say <i>Restore</i> when maximized and <i>Maximize</i> when not.</p>
+{{result W5 | Pass, Fail | | 2}}</div>
+
+<div class="check sm"><div class="ck-head"><span class="ck-id">W6</span><span class="ck-title">Next to an auto-hiding panel</span></div>
+<p>Only if your desktop has a panel or dock that hides itself: maximize Caster.Ink and check that the panel still
+appears when you move the pointer to its edge, and that nothing of Caster.Ink is cut off.</p>
+{{result W6 | Pass, Fail, No such panel | | 2}}</div>
+
+<div class="check sm"><div class="ck-head"><span class="ck-id">W7</span><span class="ck-title">The title bar switch</span></div>
+<p>Gear button (top right) &rarr; <b>Window</b> &rarr; tick <b>Use the desktop's title bar</b>. Close Caster.Ink and start
+it again (same command). Expected: the desktop's own title bar is there, Caster.Ink's three buttons are gone. Then
+untick it and restart once more.</p>
+{{result W7 | Pass, Fail | | 2}}</div>
+
+<div class="check sm"><div class="ck-head"><span class="ck-id">W8</span><span class="ck-title">The 3D viewer draws a model</span></div>
+<p>Create tab: type anything in <b>Describe it</b>, press <b>Draw 4 concepts</b>, click a take, press <b>Cast selected</b>.
+Expected: a shape turns in the viewer, and dragging turns it. This tests WebGL with your NVIDIA driver.</p>
+{{result W8 | Pass, Fail | | 2}}</div>
+
+<div class="check sm"><div class="ck-head"><span class="ck-id">W9</span><span class="ck-title">The Save and folder dialogs</span></div>
+<p>Library tab &rarr; the fake cast &rarr; <b>Export</b>: a Save dialog opens (saving is fine). Settings &rarr; Library folder
+&rarr; <b>Change&hellip;</b>: a folder picker opens. Press <b>Cancel</b> there, so the setting stays as it is.</p>
+{{result W9 | Pass, Fail | | 2}}</div>
+
+<div class="check sm"><div class="ck-head"><span class="ck-id">W10</span><span class="ck-title">Your desktop</span></div>
+<p>Which desktop and session type, and your display scaling if it isn't 100%:</p>
+<pre>echo $XDG_CURRENT_DESKTOP $XDG_SESSION_TYPE</pre>
+{{result W10 | Done | Desktop, X11 or Wayland, scaling: | 1}}</div>
+</div>
+
+<!-- ======================================================================================================== -->
+<h2 class="part">D &middot; The first real start</h2>
+
+<div class="check"><div class="ck-head"><span class="ck-id">P3</span><span class="ck-title">Licences and the model download</span></div>
+<p>Start it without <code>--fake</code>: <code>./Caster.Ink-0.1.0-x86_64.AppImage</code></p>
+<ol>
+<li><b>Licences.</b> Read them, tick the agree box, press <b>Accept</b>. Nothing downloads before that. Note: the Hunyuan3D
+licence doesn't cover use in the EU, the UK or South Korea.</li>
+<li><b>Hunyuan3D-2mv:</b> tick it only if you'll do check P6 (4.6 GB more). It can't be added from the app later.</li>
+<li><b>Models folder:</b> leave it at <code>~/Caster.Ink/models</code>, or choose a drive with more space. If you change it, Caster.Ink asks you to restart once when the download is done.</li>
+<li>Press <b>Download</b> (about 20 GB). Part-way through, press <b>Pause</b>, wait a few seconds, press <b>Resume</b>.</li>
+<li>When it says <i>All models are on this computer</i>, press <b>Start using Caster.Ink</b>.</li>
+</ol>
+<p class="small">Closing Caster.Ink during the download is fine: the next start continues where it stopped. After an error
+(for example a dropped connection) <b>Try again</b> continues from there.</p>
+{{result P3 | Pass, Fail | How long the download took, anything odd: | 2}}
+</div>
+
+<!-- ======================================================================================================== -->
+<h2 class="part">E &middot; Real casts</h2>
+<p class="lead">If a banner says <b>Something else is using the GPU</b>, write down the program and number it names (that
+is extra data for T1), then press <b>Continue anyway</b>. Caster.Ink doesn't check again by itself.</p>
+
+<div class="check"><div class="ck-head"><span class="ck-id">P4</span><span class="ck-title">One real cast</span></div>
+<p>Close other big programs first; this needs about 10 GB of free RAM for the cutout alone. Check with <code>free -g</code>.</p>
+<ol>
+<li>Create tab: describe one object, for example <i>a weathered oak barrel bound with blackened iron hoops</i>. Leave the
+style and switches as they are.</li>
+<li><b>Draw 4 concepts</b>. The first time, loading the concept model takes a while.</li>
+<li>Click a take marked &#10003;, press <b>Cast selected</b>. The steps show as they run (about 4 minutes on the
+development computer).</li>
+<li>When it's done, write down the facts under the viewer: the cast time and the peak GPU memory.</li>
+</ol>
+{{result P4 | Pass, Fail | Cast time, peak GPU memory, the error text if it failed: | 3}}
+</div>
+
+<div class="check"><div class="ck-head"><span class="ck-id">T2</span><span class="ck-title">The cutout's memory, against its 12 GB cap</span></div>
+<p>After the cast in P4, run:</p>
+<pre>grep -A4 '"memory"' ~/Caster.Ink/library/*/recipe.json</pre>
+<p>It shows <code>peak_gb</code> (what the background remover used), <code>lowest_free_gb</code> and <code>cap_gb</code> (12).
+The Windows figure was about 8.5 GB; the Linux figure is unknown.</p>
+{{result T2 | Done, Skipped | Paste the output: | 4}}
+</div>
+
+<div class="check"><div class="ck-head"><span class="ck-id">P5</span><span class="ck-title">One cast in Safe mode</span></div>
+<p>Settings &rarr; <b>Memory</b> &rarr; tick <b>Always cast in safe mode</b>. Cast another take (or <b>Re-cast (new seed)</b>).
+Safe mode makes the cutout while the 3D models are out of memory, so it takes about 40&ndash;104 seconds longer.
+Expected: the cast finishes and shows a <i>Safe mode</i> tag. Then untick the setting.</p>
+{{result P5 | Pass, Fail | Cast time: | 1}}
+</div>
+
+<div class="check"><div class="ck-head"><span class="ck-id">T5</span><span class="ck-title">Buttons that open things on your desktop</span></div>
+<p>Each should open in your desktop's own file manager or text editor:</p>
+<ul>
+<li>On a finished cast: <b>Open folder</b> (the cast's folder).</li>
+<li>Settings &rarr; Library folder: <b>Open in Explorer</b> (the library folder; the button's name is from Windows).</li>
+<li>Settings &rarr; Log and version: <b>Open the log file</b> (<code>caster.log</code>).</li>
+</ul>
+<p class="small">The Discord invite link only shows after a cast fails in Safe mode, so it's part of T6.</p>
+{{result T5 | Pass, Fail | Which one didn't open, and what happened: | 2}}
+</div>
+
+<!-- ======================================================================================================== -->
+<h2 class="part">F &middot; Extra views (optional, slow)</h2>
+
+<div class="check"><div class="ck-head"><span class="ck-id">P6</span><span class="ck-title">Extra views with your own ComfyUI</span></div>
+<p>Needs Hunyuan3D-2mv (ticked in P3), about 18 GB of free RAM, and ComfyUI with the
+<b>ComfyUI-GGUF</b> custom node and these files in ComfyUI's models folder:</p>
+<pre>unet/qwen-image-edit-2511-Q4_K_M.gguf
+text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors
+vae/qwen_image_vae.safetensors
+loras/qwen-image-edit-2511-multiple-angles-lora.safetensors
+loras/Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors</pre>
+<ol>
+<li>Settings &rarr; <b>ComfyUI</b>: fill in the ComfyUI folder, ComfyUI's Python and ComfyUI's models folder. On Linux
+Caster.Ink doesn't look for ComfyUI by itself. The section lists anything still missing.</li>
+<li>Create tab &rarr; <b>Better backs</b> &rarr; turn on <b>Extra views</b>. Draw concepts, pick one, <b>Cast selected</b>.</li>
+<li>At <b>Extra views</b>, press <b>Make the views</b> (about 5.6 minutes per view). Do check T4 now, while the views are
+being made. Then start Caster.Ink again. If the killed cast offers <b>Retry</b>, use it; otherwise start a new Extra
+views cast. Let this one finish: <b>Continue to shape</b> once the views are made. (What a killed cast looks like after
+a restart hasn't been tested; please note it.)</li>
+</ol>
+<p class="small">Caster.Ink starts its own private ComfyUI in the background and doesn't change your ComfyUI's settings,
+input or output folders. A whole Extra views cast took about 28 minutes on the development computer.</p>
+{{result P6 | Pass, Fail, Skipped | Time, what the killed cast looked like, anything odd: | 3}}
+</div>
+
+<div class="check"><div class="ck-head"><span class="ck-id">T4</span><span class="ck-title">Hard-kill Caster.Ink while ComfyUI runs</span></div>
+<p>While the views are being made, in a second terminal:</p>
+<pre>pgrep -af run_module</pre>
+<p>It should print one line, starting with a number (the main Caster.Ink process). If it prints more than one line,
+stop here and send the output instead. Otherwise kill that process and, after about 10 seconds, look for leftovers:</p>
+<pre>kill -9 NUMBER
+pgrep -afi comfy
+nvidia-smi</pre>
+<p><b>Expected:</b> <code>pgrep -afi comfy</code> prints nothing, and <code>nvidia-smi</code> shows no Caster.Ink or ComfyUI process.</p>
+{{result T4 | Pass, Fail | If anything was left, paste it: | 3}}
+</div>
+
+<!-- ======================================================================================================== -->
+<h2 class="part">G &middot; Only if it happens</h2>
+
+<div class="check"><div class="ck-head"><span class="ck-id">T6</span><span class="ck-title">A real out-of-memory</span></div>
+<p>Please don't cause one on purpose. If a cast stops with an out-of-memory message, copy the whole message. If it
+also fails in Safe mode, Caster.Ink writes a report to <code>~/Caster.Ink/logs/reports/</code> and shows a button for it
+and a Discord invite link. Check that the button and the link open (the link in your browser). Read the report
+before you send it: it can include folder paths on your computer. It holds no images.</p>
+{{result T6 | Happened, Didn't happen | The message, and whether the report button and the Discord link opened: | 3}}
+</div>
+
+<!-- ======================================================================================================== -->
+<h2 class="part docs">Caster.Ink in short</h2>
+<p class="lead">A condensed version of the docs, for the parts these checks use. The full docs are on the website.</p>
+
+<div class="cols">
+<div>
+<h3>A cast, step by step</h3>
+<ol class="tight">
+<li><b>Describe it</b> (Create tab): one object, its materials and colours. Mood words like "gothic" bring heavy
+shadows that get painted on. Pick a <b>Style</b>; Freeform is the default.</li>
+<li><b>Draw 4 concepts</b> (or Ctrl + Enter). Each take shows its seed and the crop check: &#10003; whole object in frame,
+&#9888; likely cut off (may still work). <b>Draw 4 more</b> adds takes.</li>
+<li>Click a take, <b>Cast selected</b>. Steps: loading the 3D models, removing the background, building the shape,
+removing loose pieces, reducing faces, painting textures, saving. <b>Cancel (after this stage)</b> stops after the running step.</li>
+<li>The result turns in the viewer: drag to turn, scroll to zoom; <b>Textured</b> / <b>Shape only</b>. Below are the facts
+(times, faces, seed, take, peak GPU memory, style). <b>Re-cast (new seed)</b> makes a new Library entry; <b>New cast</b> clears the tab.</li>
+<li>Every cast is kept in the <b>Library</b> tab, with Export for 3D printing (STL/OBJ), the print check and the Blender round trip.</li>
+</ol>
+
+<h3>Review stops (Create tab &rarr; Clean-up)</h3>
+<p><b>Review cutout</b> stops before the shape: brush the cutout with <b>Erase</b> / <b>Restore</b>, zoom with the wheel,
+pan with Space-drag or right-drag, then <b>Continue to shape</b>. <b>Review shells</b> stops before texturing: grey pieces stay,
+red ones go; click to switch; then <b>Texture it</b>. Without it, pieces under 0.5% of the faces are removed. A waiting cast is
+listed in the Queue tab under <b>Waiting for you</b>.</p>
+</div>
+<div>
+<h3>Settings (gear button)</h3>
+<ul class="tight">
+<li><b>Library folder</b>, <b>Models folder</b>: type a path and Save, or <b>Change&hellip;</b>, or <b>Use default</b>. Changing the library
+doesn't move anything. A models folder change applies at the next start.</li>
+<li><b>ComfyUI</b>: only Extra views and Solid windows use it.</li>
+<li><b>Memory</b>: <b>Always cast in safe mode</b>; and whether a cutout that ran out of memory retries in safe mode by itself (batches only, the default, or every cast).</li>
+<li><b>Window</b> (Linux only): <b>Use the desktop's title bar</b>, applies at the next start.</li>
+<li><b>Log and version</b>: <b>Open the log file</b>, and the version to quote in reports.</li>
+</ul>
+
+<h3>When something goes wrong</h3>
+<ul class="tight">
+<li><b>Something else is using the GPU:</b> close the program it names, or press <b>Continue anyway</b> (they then share video memory). <b>Cancel this job</b> removes it.</li>
+<li><b>Ran out of memory:</b> the message gives the numbers and the cause. <b>Retry</b>, or <b>Retry in safe mode</b>. If the remover hit its own cap, safe mode doesn't help; try another image.</li>
+<li><b>A job failed:</b> the error shows on the Create tab and in Queue &rarr; Finished. <b>Retry</b> redoes only the failed step. Details are in the log.</li>
+<li><b>Download stopped:</b> <b>Try again</b> continues; a greyed-out Download means the licences aren't accepted or the disk is too full (the screen says which).</li>
+<li><b>The first step is slow again:</b> the GPU worker closes after 60 s without work to free the card, so it reloads after a pause.</li>
+</ul>
+</div>
+</div>
