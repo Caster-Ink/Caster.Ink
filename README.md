@@ -109,6 +109,19 @@ it starts, opens its window without a screen, and its setup screen's download st
 RTX 2060 passed in, torch sees the GPU and the compiled extension works. Not tested: a real Linux desktop, a real
 model download, a cast.
 
+**Tester guide.** The checks for a tester on a real Linux desktop (T1-T6, W1-W10 and P1-P7, the same ids as the
+roadmap items `linux-build` and `linux-appimage`) are written up as a fillable PDF: the checks in the order to run
+them, a result choice and a notes box for each, and a short version of the docs. Its content is
+`docs\linux_tester_guide.html`. To make `docs\linux-tester-guide.pdf` (git-ignored), on Windows:
+
+```powershell
+.venv\Scripts\python.exe docs\linux_tester_guide_pdf.py
+```
+
+Microsoft Edge prints the page, then PyMuPDF adds the form fields. PyMuPDF is not in `pyproject.toml`; install it
+into the environment yourself (`uv pip install --python .venv\Scripts\python.exe pymupdf`). The form was tested in
+Acrobat Reader only.
+
 ### From source
 
 All commands run in PowerShell from the project folder.
@@ -220,6 +233,19 @@ powershell -File packaging\linux\test\gpu.ps1
 
 The project folder is mounted read-only and the container is limited to 3 GB of memory. It leaves out the tests
 that need torch or the model files.
+
+## Roadmap
+
+The plan is `docs\roadmap.yaml`: every item in phases (Now, Before launch, Launch, After launch, Parked, Done), with
+an area, a status, and what it waits on. `tests\test_roadmap.py` checks the file's shape and its references, and is
+part of the normal test run. To make `docs\roadmap.pdf` (git-ignored), on Windows:
+
+```powershell
+.venv\Scripts\python.exe docs\roadmap_pdf.py
+```
+
+It needs Microsoft Edge (it prints the page headless) and pyyaml (in the dev extras). The website's roadmap page
+reads the same file.
 
 ## Website
 
