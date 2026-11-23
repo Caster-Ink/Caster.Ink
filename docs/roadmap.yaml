@@ -10,7 +10,7 @@
 #   after:     a timing condition in plain words
 #   source:    the project note the item came from
 # tests/test_roadmap.py checks this file.
-updated: 2026-11-18
+updated: 2026-11-23
 
 areas: [app, ui, website, release, linux]
 
@@ -363,6 +363,69 @@ phases:
         status: open
         source: README.md
 
+      # --- rigging and animation (research: docs/rigging-animation-research.md) ---
+      - id: rig-gpu-spike
+        title: "Rigging: try auto-riggers on the RTX 2060 with existing casts"
+        area: app
+        status: open
+        needs: [gpu-ok]
+        links: [bigger-gpu-preset]
+        source: rigging-animation-plan.md
+        notes: >-
+          A humanoid rigger with a fixed skeleton (Make-It-Animatable first) and one rigger that makes its own
+          skeleton (SkinTokens or UniRig), on 3 to 5 casts: a character, an animal, a prop. With memory caps. Record
+          VRAM peak, RAM, time, and whether a free (CC0) Walk clip plays on the humanoid result. SkinTokens states
+          14 GB of VRAM and UniRig 8 GB, both above the 2060's 6 GB, so whether they run at all is part of the test.
+
+      - id: rig-mesh-prep
+        title: "Rigging: a lighter, single-piece mesh to rig"
+        area: app
+        status: open
+        links: [later-layers]
+        source: rigging-animation-plan.md
+        notes: >-
+          Casts can be over 270k faces and in several pieces. Whether raw casts rig well is unknown; the spike shows
+          how much clean-up is needed. Overlaps with retopology and triangle budgets in later-layers.
+
+      - id: rig-humanoid-presets
+        title: "Rigging: characters get a fixed humanoid skeleton and preset clips (Idle, Walk, Run), saved as GLB"
+        area: app
+        status: open
+        depends_on: [rig-gpu-spike, rig-mesh-prep]
+        source: rigging-animation-plan.md
+        notes: >-
+          Preset clips only play on a known skeleton, so characters are fitted to one fixed humanoid skeleton.
+          Free CC0 humanoid clip libraries exist in glTF and FBX. The app's viewer plays clips stored in a GLB
+          (not tried with a rigged cast yet).
+
+      - id: rig-animal-presets
+        title: "Rigging: four-legged animals get their own skeleton and preset clips"
+        area: app
+        status: open
+        depends_on: [rig-humanoid-presets]
+        source: rigging-animation-plan.md
+        notes: >-
+          No free four-legged clip library and no open rigger with a fixed animal skeleton were found, so this
+          likely means making our own animal skeleton and a few clips in Blender, then fitting it to each cast.
+        open_questions:
+          - Other body plans (birds, snakes, fish) each need their own skeleton and clips. Which, if any?
+
+      - id: rig-fbx-export
+        title: "Rigging: export rigged, animated models as FBX for game engines"
+        area: app
+        status: open
+        depends_on: [rig-humanoid-presets]
+        source: rigging-animation-plan.md
+        notes: Through Blender, which the app already uses for the Blender edit route.
+
+      - id: rig-blender-handoff
+        title: "Rigging: open a rigged cast in Blender to animate it yourself"
+        area: app
+        status: open
+        depends_on: [rig-humanoid-presets]
+        source: rigging-animation-plan.md
+        notes: Blender imports a rigged GLB with its skeleton and clips, so animation can start from the rigged cast.
+
   - id: parked
     name: Parked
     items:
@@ -411,12 +474,13 @@ phases:
 
       - id: later-layers
         title: >-
-          Later layers: triangle budgets, LODs, FBX export, rigging and animation, retopology, texture upscaling,
-          Mac support
+          Later layers: triangle budgets, LODs, FBX export, retopology, texture upscaling, Mac support
         area: release
         status: open
         source: caster-layer1-plan.md
-        notes: The installer and uninstaller moved out of this item on 2026-11-16 (item windows-installer).
+        notes: >-
+          The installer and uninstaller moved out of this item on 2026-11-16 (item windows-installer). Rigging and
+          animation moved out on 2026-11-23 (the rig- items in After launch).
 
   - id: done
     name: Done
