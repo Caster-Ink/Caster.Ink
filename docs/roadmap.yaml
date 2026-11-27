@@ -325,6 +325,17 @@ phases:
           - Will the hosting server run the small update service? (Question 11 for the server's owner.)
           - 'What is a "build": a source snapshot, or a packaged installer?'
 
+      - id: c4-architecture-model
+        title: C4 architecture model of Caster.Ink
+        area: app
+        status: open
+        needs: [decision]
+        after: Model stacks Part B (B6, B7) is merged into main
+        source: c4-model-timing.md
+        open_questions:
+          - "Format: Structurizr DSL, Mermaid C4, or plain diagrams in Markdown?"
+          - Which external systems belong at Level 1? (To be checked against the code.)
+
   - id: launch
     name: Launch
     items:
