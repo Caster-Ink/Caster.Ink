@@ -10,7 +10,7 @@
 #   after:     a timing condition in plain words
 #   source:    the project note the item came from
 # tests/test_roadmap.py checks this file.
-updated: 2026-11-23
+updated: 2026-12-03
 
 areas: [app, ui, website, release, linux]
 
@@ -217,21 +217,6 @@ phases:
         open_questions:
           - How to test it without a bigger GPU (a rented cloud GPU, a tester, or ship it marked untested)?
 
-      - id: windows-rasterizer-sm75
-        title: The Windows rasterizer is built for RTX 20 / GTX 16 cards only
-        area: release
-        status: open
-        needs: [decision]
-        source: windows-installer-plan.md
-        links: [windows-installer, linux-appimage, bigger-gpu-preset]
-        notes: >-
-          The compiled custom_rasterizer module that the Windows setup program packs holds GPU code for one card
-          generation only (sm_75, read from the file on 2026-11-17), so RTX 30 and 40 cards are likely to fail at the
-          texture step ("no kernel image"; not tested on such a card). The Linux AppImage's copy is built for sm_75,
-          80, 86 and 89.
-        open_questions:
-          - Recompile the Windows module for RTX 20 to 40 as well?
-
       - id: rerecord-cactus-car-tapes
         title: Re-record the cactus and car demo tapes
         area: website
@@ -263,10 +248,10 @@ phases:
         status: open
         source: caster-website-plan.md
         notes: >-
-          Found 2026-11-17: the Settings page says the models take "about 37 GB" (caster/ui/index.html; the model
-          manifest says about 20 GB); the app's failure report links a Discord invite while the website has none yet;
-          npm audit lists 17 findings in the website's packages (picomatch via astro, vite and mdx, and
-          gltf-transform), not fixed.
+          Found 2026-11-17: the Settings page said the models take "about 37 GB" (fixed 2026-12-03: "about 20 GB, and
+          4.6 GB more with Hunyuan3D-2mv", matching the model manifest); the app's failure report links a Discord
+          invite while the website has none yet; npm audit lists 17 findings in the website's packages (picomatch via
+          astro, vite and mdx, and gltf-transform), not fixed.
 
       - id: commit-final-tapes
         title: Commit the final demo tapes
@@ -307,35 +292,6 @@ phases:
         open_questions:
           - Which items are shown publicly? (Decide together with the layout.)
 
-      - id: prerelease-updates-licence-key
-        title: Pre-release updates for supporters, by licence key
-        area: release
-        status: open
-        needs: [decision]
-        source: caster-website-plan.md
-        notes: >-
-          Chosen 2026-11-15; payments moved to Stripe Managed Payments on 2026-11-16. After a Stripe payment, a small
-          update service on the hosting server creates a licence key (from Stripe's payment webhook) and gives it to
-          the supporter. In Caster.Ink's Settings they enter it and switch on "pre-release updates" (off by default).
-          The app then asks the update service, which checks the key and sends the latest pre-release build, fetched
-          from the private repo with a token that stays on the server. One key can be switched off on its own. Part
-          of website plan step W6.
-        open_questions:
-          - How does the key reach the supporter? (Stripe's receipt can't carry it.)
-          - Will the hosting server run the small update service? (Question 11 for the server's owner.)
-          - 'What is a "build": a source snapshot, or a packaged installer?'
-
-      - id: c4-architecture-model
-        title: C4 architecture model of Caster.Ink
-        area: app
-        status: open
-        needs: [decision]
-        after: Model stacks Part B (B6, B7) is merged into main
-        source: c4-model-timing.md
-        open_questions:
-          - "Format: Structurizr DSL, Mermaid C4, or plain diagrams in Markdown?"
-          - Which external systems belong at Level 1? (To be checked against the code.)
-
   - id: launch
     name: Launch
     items:
@@ -348,6 +304,68 @@ phases:
   - id: after-launch
     name: After launch
     items:
+      - id: model-stacks
+        title: "Model stacks: add-on model sets (Hunyuan3D-2.1 first), chosen in Settings and per cast"
+        area: app
+        status: in-progress
+        source: model-stacks-plan.md
+        links: [bigger-gpu-preset, hunyuan-pbr-texture-model, c4-architecture-model]
+        notes: >-
+          Moved to after launch by the owner on 2026-12-03: the first release ships with the built-in model set only.
+          Part B of the plan, approved 2026-11-26, worked on in the worktree branch claude/model-stacks (not
+          committed, not merged): each stack has its own Python environment under CASTER_HOME\stacks\, a memory cap
+          for its worker, a Settings default and a per-cast choice; Windows first, Linux later. Steps B1-B5 done; B6
+          (GPU runs): run 1 (2.1 shape and paint) passed on 2026-11-27, run 2 (2mini shape with 2.1 paint) failed
+          with a CPU/GPU device mix-up inside Tencent's paint pipeline, and a fix (pinning the pipeline's device) is
+          applied but not yet run on the GPU. B7 not started.
+
+      - id: windows-rasterizer-sm75
+        title: The Windows rasterizer is built for RTX 20 / GTX 16 cards only
+        area: release
+        status: open
+        source: windows-installer-plan.md
+        links: [windows-installer, linux-appimage, bigger-gpu-preset]
+        notes: >-
+          The compiled custom_rasterizer module that the Windows setup program packs holds GPU code for one card
+          generation only (sm_75, read from the file on 2026-11-17), so RTX 30 and 40 cards are likely to fail at the
+          texture step ("no kernel image"; not tested on such a card). The Linux AppImage's copy is built for sm_75,
+          80, 86 and 89. Moved to after launch by the owner on 2026-12-03: the first setup program ships with the
+          sm_75 module, and the download page and the docs say so; recompiling for RTX 20 to 40 comes after.
+
+      - id: c4-architecture-model
+        title: C4 architecture model of Caster.Ink
+        area: app
+        status: open
+        needs: [decision]
+        after: Model stacks Part B (B6, B7) is merged into main
+        source: c4-model-timing.md
+        notes: Moved to after launch by the owner on 2026-12-03, together with model stacks, which it waits for.
+        open_questions:
+          - "Format: Structurizr DSL, Mermaid C4, or plain diagrams in Markdown?"
+          - Which external systems belong at Level 1? (To be checked against the code.)
+
+      - id: prerelease-updates-licence-key
+        title: Pre-release updates for supporters, by licence key
+        area: release
+        status: open
+        needs: [decision]
+        source: caster-website-plan.md
+        notes: >-
+          Chosen 2026-11-15; payments moved to Stripe Managed Payments on 2026-11-16. After a Stripe payment, a small
+          update service on the hosting server creates a licence key (from Stripe's payment webhook) and gives it to
+          the supporter. In Caster.Ink's Settings they enter it and switch on "pre-release updates" (off by default).
+          The app then asks the update service, which checks the key and sends the latest pre-release build, fetched
+          from the private repo with a token that stays on the server. One key can be switched off on its own. Part
+          of website plan step W6. Moved to after launch by the owner on 2026-12-03: the payment is for the download
+          (Stripe tax code txcd_10202000), so payments open at launch without keys; the thank-you page already says
+          keys and the supporters-list name come later. The hosting server is set up to proxy /service/ for it
+          (server/, docs/server-setup.md). Decided by the owner on 2026-12-03: everyone who paid before the service
+          exists gets a key and can add a name too (the site says so); Stripe keeps those payments, so the service
+          can look them up.
+        open_questions:
+          - 'What is a "build": a source snapshot, or a packaged installer?'
+          - How do people who paid before the service existed get their key and add their name (for example the
+            thank-you page address from their payment, or a lookup by their receipt)?
       - id: discord-supporter-bot
         title: Discord bot for supporter names (the first mod to act decides)
         area: website
