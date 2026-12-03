@@ -5,7 +5,7 @@ export const SITE = {
   // Stripe Payment Link (Managed Payments on, "customers choose what to pay", suggested $25). Its "after payment"
   // setting should send buyers to https://caster.ink/thanks/?session_id={CHECKOUT_SESSION_ID}. Empty until the
   // Stripe account exists: the Support button then says payments open at launch; "No thanks, just download" works.
-  stripePaymentLink: "",
+  stripePaymentLink: "https://buy.stripe.com/bJe4gB2L840zclZf1J14400",
   // The update service on the hosting server (W6, not built yet). The /thanks/ page asks it for the supporter's
   // licence key and sends it the optional name. Empty: the thanks page says keys aren't ready yet.
   updateServiceUrl: "",

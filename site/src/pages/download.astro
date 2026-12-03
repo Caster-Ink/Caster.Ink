@@ -1,15 +1,24 @@
 ---
 import Base from "../layouts/Base.astro";
+import region from "../data/region.json";
 import { SITE } from "../config.mjs";
 const payOpen = Boolean(SITE.stripePaymentLink);
+// The pay box and the install section show only where the Hunyuan3D licence applies (owner's decision, 2026-12-03):
+// both stay hidden until /geo.json names an allowed country, so nobody there can pay and then be refused the
+// download (the server refuses /downloads/ in those regions too). "What you need" and the licences stay visible.
 ---
 <Base title="Download" description="Download Caster.Ink: free and open source. Pay what you want if you'd like to support it.">
   <section class="wrap hero">
     <h1>Download Caster.Ink</h1>
-    <p class="lead">Free and open source. If it's useful to you, you can pay what you want to support it, or skip
+    <p class="lead hidden" id="lead">Free and open source. If it's useful to you, you can pay what you want to support it, or skip
       straight to the download.</p>
 
-    <div class="panel paybox" id="paybox">
+    <p class="muted" id="region-checking">Checking whether Caster.Ink is available in your region…</p>
+    <div class="panel paybox hidden" id="region-blocked">
+      <p style="margin:0">{region.downloadNote}</p>
+    </div>
+
+    <div class="panel paybox hidden" id="paybox">
       <h2 style="margin-top:0">Support Caster.Ink</h2>
       <p class="muted">Pay what you want for the download: you choose the amount on the next page (suggested: $25).
         It's the same download as "No thanks", and what you pay goes into Caster.Ink's development. Payments are handled
@@ -96,13 +105,35 @@ const payOpen = Boolean(SITE.stripePaymentLink);
       Tencent or its affiliate.</p>
   </section>
 
-  <script is:inline define:vars={{ paymentLink: SITE.stripePaymentLink }}>
+  <script is:inline define:vars={{ paymentLink: SITE.stripePaymentLink, region }}>
     const $ = (id) => document.getElementById(id);
-    const showDownload = () => { $("get").classList.remove("hidden"); $("get").scrollIntoView({ block: "start" }); };
+    let allowed = false;
+    const showDownload = () => {
+      if (!allowed) return;
+      $("get").classList.remove("hidden");
+      $("get").scrollIntoView({ block: "start" });
+    };
     $("skip-btn").addEventListener("click", showDownload);
-    // The thank-you page links here as /download/#get: open the install section straight away.
-    if (location.hash === "#get") showDownload();
     // Stripe's checkout, where the amount is chosen. After paying, Stripe sends the buyer to /thanks/.
-    $("pay-btn").addEventListener("click", () => { if (paymentLink) location.href = paymentLink; });
+    $("pay-btn").addEventListener("click", () => { if (allowed && paymentLink) location.href = paymentLink; });
+
+    // Region check, the same rule as the demo on the Home page: shown only for a known, allowed country.
+    async function regionAllowed() {
+      try {
+        const r = await fetch(region.geoUrl, { cache: "no-store" });
+        if (!r.ok) return false;
+        const cc = String((await r.json()).country || "").toUpperCase();
+        return /^[A-Z]{2}$/.test(cc) && !region.restricted.includes(cc);
+      } catch { return false; }
+    }
+    regionAllowed().then((ok) => {
+      allowed = ok;
+      $("region-checking").classList.add("hidden");
+      if (!ok) { $("region-blocked").classList.remove("hidden"); return; }
+      $("lead").classList.remove("hidden");
+      $("paybox").classList.remove("hidden");
+      // The thank-you page links here as /download/#get: open the install section straight away.
+      if (location.hash === "#get") showDownload();
+    });
   </script>
 </Base>
