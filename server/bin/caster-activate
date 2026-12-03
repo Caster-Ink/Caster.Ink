@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Installed by setup.sh as /usr/local/bin/caster-activate; run by server\deploy.ps1 as caster-deploy.
+#   caster-activate <site.tgz>     unpack into a new release folder, check it, switch "current" to it in one step
+#   caster-activate --rollback     switch "current" back to the previous release
+#   caster-activate --list         show the releases, newest first, and which one is live
+# Keeps the newest 3 releases (plus the live one, if it's older). The archive is deleted after a successful switch.
+set -euo pipefail
+BASE=/srv/caster/site
+REL="$BASE/releases"
+KEEP=3
+
+die() { printf 'caster-activate: %s\n' "$*" >&2; exit 1; }
+live() { readlink -f "$BASE/current" 2>/dev/null || true; }
+switch_to() {  # atomic: a new symlink, renamed over the old one
+  ln -sfn "$1" "$BASE/current.new"
+  mv -Tf "$BASE/current.new" "$BASE/current"
+  printf 'live: %s\n' "$1"
+}
+releases() { find "$REL" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -r; }
+
+case "${1:-}" in
+  --list)
+    now="$(live)"
+    for r in $(releases); do
+      if [ "$REL/$r" = "$now" ]; then printf '%s  (live)\n' "$r"; else printf '%s\n' "$r"; fi
+    done
+    exit 0 ;;
+  --rollback)
+    now="$(live)"
+    prev=""
+    found=0
+    for r in $(releases); do
+      if [ "$found" = 1 ]; then prev="$REL/$r"; break; fi
+      [ "$REL/$r" = "$now" ] && found=1
+    done
+    [ -n "$prev" ] || die "no release older than the live one"
+    switch_to "$prev"
+    exit 0 ;;
+  ""|-*) die "usage: caster-activate <site.tgz> | --rollback | --list" ;;
+esac
+
+tgz="$1"
+[ -f "$tgz" ] || die "no such file: $tgz"
+stamp="$(date -u +%Y%m%d-%H%M%S)"
+dir="$REL/$stamp"
+[ -e "$dir" ] && die "$dir exists already; wait a second and run it again"
+mkdir -p "$dir"
+tar --no-same-owner --no-same-permissions -xzf "$tgz" -C "$dir"
+chmod -R u=rwX,go=rX "$dir"
+for f in index.html demo/sw.js docs/index.html; do
+  [ -f "$dir/$f" ] || { rm -rf "$dir"; die "the archive has no $f: not switched, release removed"; }
+done
+switch_to "$dir"
+rm -f "$tgz"
+
+now="$(live)"
+n=0
+for r in $(releases); do
+  n=$((n + 1))
+  [ "$n" -le "$KEEP" ] && continue
+  [ "$REL/$r" = "$now" ] && continue
+  rm -rf "${REL:?}/$r"
+done

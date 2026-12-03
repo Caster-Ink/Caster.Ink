@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Installed by setup.sh as /usr/local/sbin/caster-close-public-ssh; run by server\close-public-ssh.ps1, as root.
+# Closes port 22 to the internet, leaving SSH open only over Tailscale. It refuses unless the SSH session it runs in
+# came through Tailscale, which proves that route works, so it can't lock you out.
+# Undo (from the server's console, if Tailscale ever stops working):
+#   ufw allow OpenSSH && rm /etc/caster/ssh-public-closed
+set -euo pipefail
+die() { printf 'caster-close-public-ssh: %s\n' "$*" >&2; exit 1; }
+
+[ "$(id -u)" = 0 ] || die "run as root"
+command -v tailscale >/dev/null 2>&1 || die "Tailscale isn't installed (run setup.sh with TAILSCALE_AUTHKEY)"
+command -v ufw >/dev/null 2>&1 || die "ufw isn't installed"
+[ -n "${SSH_CONNECTION:-}" ] || die "run this over SSH, connected through Tailscale, so that route is proven to work"
+client="${SSH_CONNECTION%% *}"
+tailscale whois "$client" >/dev/null 2>&1 \
+  || die "this SSH session comes from $client, not through Tailscale. Connect to the server's Tailscale name (for example caster-ink) and run it again. Nothing was changed."
+
+ufw allow in on tailscale0 to any port 22 proto tcp >/dev/null
+ufw delete allow OpenSSH >/dev/null 2>&1 || true
+ufw delete allow 22/tcp >/dev/null 2>&1 || true
+install -d -m 755 /etc/caster
+touch /etc/caster/ssh-public-closed
+printf 'Public port 22 is closed. SSH works only over Tailscale (this session came from %s).\n\n' "$client"
+ufw status verbose

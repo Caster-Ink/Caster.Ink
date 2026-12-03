@@ -15,9 +15,9 @@ This is not legal or tax advice. Where a question needs a lawyer or a tax advise
    reviews eligibility; fee 3.5% on top of Stripe's card fee. Stripe has no licence keys, so the update service makes
    them. Pre-release builds: by licence key.
 2. Hunyuan territory: **hide the demo's models and downloads in the EU, the UK and South Korea**, with a note like
-   "More region support coming soon". Your friend's server can tell a visitor's country (you confirmed, so
-   question 14 is answered); built in W4.
-3. You're asking your friend the questions in section 3.
+   "More region support coming soon". You said the hosting server can tell a visitor's country; built in W4.
+3. The questions for the hosting server are in section 3. Replaced on 2026-12-03 by `docs/server-setup.md` (not sent
+   yet that day).
 
 ## 1. Payment services
 
@@ -126,7 +126,7 @@ free roam lets visitors download them, to anyone, including visitors in the EU, 
 or offering them on a website that people there can reach counts as "display outside the territory" is a legal
 question I can't answer. Possible answers, for you to weigh with someone qualified:
 - leave it as it is;
-- show the demo's models and downloads only outside those three regions (needs location lookup on your friend's
+- show the demo's models and downloads only outside those three regions (needs location lookup on the hosting
   server, see section 3);
 - or ask Tencent (hunyuan3d@tencent.com, the address in section 4).
 
@@ -139,9 +139,12 @@ question I can't answer. Possible answers, for you to weigh with someone qualifi
 - SDXL and SDXL-Lightning (CreativeML Open RAIL++-M): the README already says their use restrictions
   (Attachment A) must be passed on.
 
-## 3. Questions for your friend (her server)
+## 3. Questions for the hosting server
 
-Facts to give her first: the site is a folder of plain files (about 500 MB now, almost all of it the demo; free roam's
+Replaced on 2026-12-03 by `docs/server-setup.md`, which has these questions reworded, eleven more, and the exact
+setup the site needs. Kept here as written on 2026-11-15.
+
+Facts to give first: the site is a folder of plain files (about 500 MB now, almost all of it the demo; free roam's
 export downloads are 349 MB of that), on caster.ink, which you own.
 
 **Hosting basics**
@@ -150,12 +153,13 @@ export downloads are 349 MB of that), on caster.ink, which you own.
    update it?
 3. Is there room for about 500 MB, growing (each new demo recording or release adds to it)?
 4. Is there a monthly traffic limit? A full demo visit can load up to about 70 MB (the batch workflow); downloads of
-   the app itself come from GitHub, not her server.
+   the app itself come from GitHub, not the hosting server.
 
 **Domain and HTTPS**
-5. Who points caster.ink at her server (DNS): me, or her? Which records does she need (A, AAAA)?
+5. Who points caster.ink at the server (DNS): the domain owner, or the server's owner? Which records are needed
+   (A, AAAA)?
 6. HTTPS is required: the demo's pretend server is a Service Worker, and browsers only allow those over HTTPS. Can
-   she set up a certificate (Let's Encrypt) that renews by itself?
+   a certificate (Let's Encrypt) be set up that renews by itself?
 
 **Serving the demo correctly**
 7. Can these file types be sent with the right type: `.js` as JavaScript (the Service Worker won't start otherwise),
@@ -163,17 +167,17 @@ export downloads are 349 MB of that), on caster.ink, which you own.
 8. Can `.json` and `.js` be compressed (gzip or brotli)? The demo's recordings are large JSON files that compress
    well.
 9. Caching: `/demo/sw.js` and the HTML pages should not be cached for long (so updates reach visitors), while the
-   files under `/demo/tapes/` can be cached for a long time. Can she set that per folder?
+   files under `/demo/tapes/` can be cached for a long time. Can that be set per folder?
 
 **Supporter names and the later Discord bot**
 10. Where should the names file live, and in what format (a small JSON file is my suggestion)? How will you edit it:
     upload a new copy, or edit on the server?
-11. Later, the Discord bot will need to change that file. Can a small program run on her server (and which language
-    is easiest for her), or should the bot run elsewhere and upload the file?
+11. Later, the Discord bot will need to change that file. Can a small program run on the server (and which language
+    is easiest to run there), or should the bot run elsewhere and upload the file?
 
 **Analytics and privacy**
-12. Can she host Umami (it needs a small database, PostgreSQL or MySQL, and usually runs in Docker)?
-13. Does her web server keep access logs with visitors' IP addresses, and for how long? The site promises no
+12. Can the server host Umami (it needs a small database, PostgreSQL or MySQL, and usually runs in Docker)?
+13. Does the web server keep access logs with visitors' IP addresses, and for how long? The site promises no
     personal data, so the logs matter too.
 
 **Only if you decide to limit the demo by region** (section 2)
@@ -187,4 +191,4 @@ export downloads are 349 MB of that), on caster.ink, which you own.
 
 **Running it**
 15. Backups, and who to contact if the site is down.
-16. Would she like a test address (for example `test.caster.ink`) to check a new version before it goes live?
+16. Could there be a test address (for example `test.caster.ink`) to check a new version before it goes live?
