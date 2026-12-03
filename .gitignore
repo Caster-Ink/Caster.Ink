@@ -8,7 +8,7 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 
-# Model weights (about 37 GB; downloaded on first run, see README)
+# Model weights (about 20 GB, plus 4.6 GB for the optional Hunyuan3D-2mv; downloaded on first run, see README)
 models/
 
 # Your casts: the library folder next to the app (Settings can point Caster.Ink at another one)
