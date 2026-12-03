@@ -1,0 +1,70 @@
+---
+// The privacy page. Every statement here was checked against the site, the server setup (server/, especially
+// nginx/caster-logs.conf) and the app on 2026-12-03. When something changes (analytics switched on, the licence key
+// service), this page changes first.
+import Base from "../layouts/Base.astro";
+import { SITE } from "../config.mjs";
+const analytics = Boolean(SITE.umamiSrc && SITE.umamiWebsiteId);
+---
+<Base title="Privacy" description="What caster.ink and Caster.Ink keep about you, and what they don't.">
+  <section class="wrap hero">
+    <h1>Privacy</h1>
+    <p class="lead">Short version: no cookies, no tracking, no accounts. The server keeps a short log without full IP
+      addresses. Payments are handled by Stripe. The app itself sends nothing to us.</p>
+    <p class="muted small">Last updated 3 December 2026.</p>
+  </section>
+
+  <section class="wrap">
+    <h2>This website</h2>
+    <ul class="req">
+      <li><strong>No cookies</strong> and no tracking scripts.
+        {analytics
+          ? <>Visits are counted with self-hosted Umami, which uses no cookies and stores no personal data.</>
+          : <>There are no visitor statistics at all right now. If that changes, it will be a self-hosted counter
+            without cookies, and this page will say so first.</>}</li>
+      <li><strong>Server logs.</strong> For each request the server writes the time, the page or file asked for
+        (without anything after a <code>?</code>), the answer it gave and its size, and a shortened IP address: the
+        last part is removed, so <code>203.0.113.45</code> becomes <code>203.0.113.0</code>. No browser details,
+        no referring page. The log is kept for 14 days, then deleted. It's used only to fix problems and keep the
+        server running.</li>
+      <li><strong>Error log.</strong> When the server itself runs into an error while answering, it can write that
+        request's full IP address to a separate error log, also kept for 14 days. Requests for missing pages aren't
+        written there.</li>
+      <li><strong>Your country.</strong> Some parts of the site are only shown in countries where a model Caster.Ink
+        uses may be used. To decide that, the server looks up your country from your IP address in a database on the
+        server itself (MaxMind GeoLite). Your address isn't sent anywhere for this, and the country isn't stored.</li>
+      <li><strong>In your browser.</strong> The demo and the docs keep a small note in your browser's session storage
+        (whether the demo already reloaded once; which docs sidebar groups are open). It never leaves your device
+        and is gone when you close the tab. The demo runs in your browser and plays back recordings from this
+        server; nothing you do in it is sent anywhere.</li>
+    </ul>
+
+    <h2>Payments</h2>
+    <ul class="req">
+      <li>Paying happens on Stripe's own checkout page. Stripe is the seller for these payments (it handles the
+        payment, sales tax and receipts), and
+        <a href="https://stripe.com/privacy">Stripe's privacy policy</a> applies to what you enter there.</li>
+      <li>Caster.Ink sees the payment in Stripe's dashboard, with the details Stripe shows sellers, for example the
+        amount and the email address you gave. They're used only for questions about your payment and, later, for
+        your licence key and the supporters list. They're not shared or sold.</li>
+      <li>The licence key and the supporters list come after launch. When they do, the names and keys they need will
+        be stored on this server, and this page will say what exactly, before they start.</li>
+    </ul>
+
+    <h2>The app</h2>
+    <ul class="req">
+      <li>Caster.Ink runs on your computer. Your prompts, images and models stay there, and the app sends nothing to
+        us: no statistics, no crash reports.</li>
+      <li>It goes online to download what it needs: the setup program fetches its Python packages from PyPI and
+        PyTorch's server, and the first-run screen fetches the models from Hugging Face and GitHub. Those services
+        see your IP address, as with any download, under their own privacy policies.</li>
+      <li>If a cast fails in a way that writes a report, the report stays on your computer. Sending it is up to you.</li>
+    </ul>
+
+    <h2>Other places</h2>
+    <p>Links to GitHub, Discord, Stripe and other sites lead to services with their own privacy policies.</p>
+
+    <h2>Questions</h2>
+    <p>Ask on <a href={`${SITE.repo}/issues`}>GitHub</a>.</p>
+  </section>
+</Base>
