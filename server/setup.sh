@@ -155,6 +155,7 @@ install -d /etc/nginx/snippets /var/www/acme
 install -m 644 "$HERE/nginx/caster-security.conf" /etc/nginx/snippets/caster-security.conf
 install -m 644 "$HERE/nginx/caster-region.conf" /etc/nginx/snippets/caster-region.conf
 install -m 644 "$HERE/nginx/caster-geo-$GEO.conf" /etc/nginx/conf.d/caster-geo.conf
+install -m 644 "$HERE/nginx/caster-logs.conf" /etc/nginx/conf.d/caster-logs.conf   # access logs without full IPs
 rm -f /etc/nginx/sites-enabled/default        # the stock "Welcome to nginx" site (sites-available/default stays)
 
 render() {  # render <template> <target>: fill in the domain names; drop the www block when WITH_WWW isn't 1

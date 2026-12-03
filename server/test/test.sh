@@ -142,6 +142,18 @@ check "download not gzipped" "" "$($C -o /dev/null -D - -H 'Accept-Encoding: gzi
 has ".sha256 is text" text/plain "$(hdr Content-Type "${US[@]}" $D.sha256)"
 check "incoming/ not served" 404 "$(code "${US[@]}" https://caster.ink/incoming/)"
 
+echo "== access log: no full IP addresses, no query strings"
+$C "https://caster.ink/thanks/?session_id=cs_test_SECRETVALUE" -o /dev/null
+$C "http://caster.ink/?q=SECRETVALUE" -o /dev/null
+$C "https://caster.ink/no-such-file-here.png" -o /dev/null
+sleep 1
+log="$(cat /var/log/nginx/access.log)"
+has "log line has 127.0.0.0" "127.0.0.0 [" "$log"
+check "no full 127.0.0.1 in the access log" 0 "$(grep -c '127\.0\.0\.1' /var/log/nginx/access.log)"
+check "no query strings in the access log" 0 "$(grep -c 'SECRETVALUE' /var/log/nginx/access.log)"
+has "thanks request logged without its query" '"GET /thanks/' "$log"   # nginx logs it as /thanks/index.html
+check "missing file not written to the error log" 0 "$(grep -c 'no-such-file-here' /var/log/nginx/error.log)"
+
 echo "== names file and service"
 check "supporters.json" '{"supporters":[]}' "$($C https://caster.ink/supporters.json)"
 check "supporters.json no-store" no-store "$(hdr Cache-Control https://caster.ink/supporters.json)"
