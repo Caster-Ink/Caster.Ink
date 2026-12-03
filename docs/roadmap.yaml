@@ -18,7 +18,121 @@ phases:
   - id: now
     name: Now
     items:
-      # --- needs a hand test in the real window ---
+
+      # --- Windows installer ---
+      - id: windows-installer
+        title: Windows setup program and first-run model download
+        area: release
+        status: waiting
+        needs: [hand-test]
+        links: [fresh-machine-install-test, licence-accept-step, prerelease-updates-licence-key]
+        notes: >-
+          Planned and built 2026-11-16. installer\build.ps1 makes dist\CasterInk-Setup-0.1.0.exe (Inno Setup, about
+          51 MB): a private Python 3.10, uv, the code, the two Hunyuan3D extensions packed from the tested build, and
+          Microsoft's Visual C++ runtime installer (run only when the runtime is missing). It installs per user without
+          administrator rights, downloads the 106 tested Python packages by hash (installer\requirements.lock), and
+          adds a Start menu shortcut and an uninstall entry that leaves the library, models, logs and settings.
+          Library, models and logs sit in the install folder (CASTER_HOME). The app's first-run screen downloads the
+          models at the exact versions in caster\models_manifest.json, with pause and resume, a SHA-256 check per
+          file, and its own choice of server address (two of Hugging Face's 13 download addresses gave about
+          1.5 MB/s from the development network, the other eleven 11-19 MB/s).
+          Tested on the development machine only: a silent install, a concept run and a cast in the installed copy,
+          a real 1.05 GB model download, the uninstall. Not tested: the setup program's own pages (waits on the
+          owner's hand test), the Visual C++ runtime step, a computer without the developer tools (item
+          fresh-machine-install-test), a full 20 GB download, Extra views with Hunyuan3D-2mv in an installed copy.
+          Seen and not fixed: the Settings page lists Hunyuan3D-2mv as missing when it wasn't chosen; the first-run
+          progress reads "0 of 0" for a moment after Download; on the first run of a fresh install the crop check
+          took 65 s (about 6 s expected, cause unknown); one cast peaked at 23.2 GB in one process, above the
+          README's 18-22 GB.
+        open_questions:
+          - "Hunyuan3D-2mv: the first-run screen offers it, but nothing in the app lets an installed copy download it later. Add a way in Settings?"
+          - Sign the setup program (Windows SmartScreen warns about unsigned files)?
+          - "Updates: ask before updating or update silently; public releases or a separate releases repo; Python packages per version for rollback; how many old versions to keep?"
+
+  - id: before-launch
+    name: Before launch
+    items:
+
+  - id: launch
+    name: Launch
+    items:
+      - id: launch
+        title: "Launch: the repo goes public, the site goes live, first release, all together"
+        area: release
+        status: open
+        source: caster-website-plan.md
+
+  - id: after-launch
+    name: After launch
+    items:
+      # ---       # --- Linux --- ---
+      - id: fresh-machine-install-test
+        title: Test a complete install and download on a fresh machine
+        area: release
+        status: open
+        needs: [download-ok]
+        source: README.md
+        links: [windows-installer]
+        notes: >-
+          Not tested yet. Since 2026-11-16 this means running the Windows setup program (item windows-installer) on a
+          computer without Visual Studio, the CUDA Toolkit and Python, then the full model download. The commands that
+          build the two Hunyuan3D extensions are now in installer\README.md (taken from the main README; not re-run
+          since 2026-11-07, because the setup program carries the tested build).
+
+      - id: rerecord-cactus-car-tapes
+        title: Re-record the cactus and car demo tapes
+        area: website
+        status: open
+        needs: [gpu-ok]
+        source: caster-website-plan.md
+        links: [w2-real-recordings]
+        notes: >-
+          Noted by the owner 2026-11-15: the car's painting is off, with wonky colours in places (tape views2); the
+          cactus has a floating piece it shouldn't have (tape image2). The Blender tape (blender2) was made from that
+          cactus, so it needs redoing too, and so do the docs screenshots taken from these tapes (cutout review,
+          pieces review, Extra views). Ideas, untested: "Match front light" in the views review for the car; drop the
+          piece in the pieces review for the cactus. A GPU OK is needed before each recording.
+
+      - id: commit-final-tapes
+        title: Commit the final demo tapes
+        area: website
+        status: open
+        depends_on: [w2-real-recordings, rerecord-cactus-car-tapes]
+        source: caster-website-plan.md
+        notes: recordings/ is git-ignored until then; the final tapes need a .gitignore exception.
+
+      - id: w4-site-pages
+        title: "Website W4: site pages"
+        area: website
+        status: in-progress
+        depends_on: [w3-research]
+        source: caster-website-plan.md
+        notes: >-
+          Home (demo at the top, supporters ticker under it, FAQ near the bottom), Download with the pay box,
+          Support, News, Roadmap and Supporters, in the app's look. First pass built 2026-11-15: every page works in
+          the dev build, and the demo is hidden in the EU, the UK and South Korea. The page text waits for the owner's
+          review; the payment link, the Discord invite and analytics are switched off until they exist.
+        open_questions:
+          - Is zero a valid amount in the pay box, or is "No thanks" the only free path?
+          - "Names file for the ticker: where it lives on the server, its format, and how it gets edited?"
+          - >-
+            Hosting server setup (web server, HTTPS, how the folder is uploaded, Umami)? The owner is asking the
+            server's owner the 16 questions in docs/w3-research.md (moved here from W3, 2026-11-15).
+
+      - id: roadmap-web-page
+        title: Roadmap page on caster.ink
+        area: website
+        status: in-progress
+        needs: [decision]
+        links: [w4-site-pages]
+        notes: >-
+          Part of W4. Built in the first pass on 2026-11-15 (site/src/pages/roadmap.astro) to the owner's layout: the
+          whole roadmap as a side-scrolling graphic on top, every item in full detail below. It reads this file and
+          leaves out each item's "source". Today it shows every item.
+        open_questions:
+          - Which items are shown publicly? (Decide together with the layout.)
+
+      # --- moved here from Now and Before launch by the owner on 2026-12-03: the remaining app work ---
       - id: window-real-window-checks
         title: "Window: remembered switches in the real window, display scaling other than 100%"
         area: ui
@@ -29,7 +143,6 @@ phases:
           Remembered switches: tested by hand in the desktop window on 2026-11-14, they work. Still to test: display
           scaling other than 100% (both monitors are at 100%, so the test needs Windows' scaling setting changed).
 
-      # --- Linux ---
       - id: linux-build
         title: Linux build
         area: linux
@@ -124,39 +237,6 @@ phases:
           - "FUSE: which FUSE package a double-click start needs with this runtime (type2-runtime 20251108) is untested; tester check P1 shows it. What does the download page say?"
           - "Hunyuan3D-2mv after the first run: same gap as item windows-installer."
 
-      # --- Windows installer ---
-      - id: windows-installer
-        title: Windows setup program and first-run model download
-        area: release
-        status: waiting
-        needs: [hand-test]
-        links: [fresh-machine-install-test, licence-accept-step, prerelease-updates-licence-key]
-        notes: >-
-          Planned and built 2026-11-16. installer\build.ps1 makes dist\CasterInk-Setup-0.1.0.exe (Inno Setup, about
-          51 MB): a private Python 3.10, uv, the code, the two Hunyuan3D extensions packed from the tested build, and
-          Microsoft's Visual C++ runtime installer (run only when the runtime is missing). It installs per user without
-          administrator rights, downloads the 106 tested Python packages by hash (installer\requirements.lock), and
-          adds a Start menu shortcut and an uninstall entry that leaves the library, models, logs and settings.
-          Library, models and logs sit in the install folder (CASTER_HOME). The app's first-run screen downloads the
-          models at the exact versions in caster\models_manifest.json, with pause and resume, a SHA-256 check per
-          file, and its own choice of server address (two of Hugging Face's 13 download addresses gave about
-          1.5 MB/s from the development network, the other eleven 11-19 MB/s).
-          Tested on the development machine only: a silent install, a concept run and a cast in the installed copy,
-          a real 1.05 GB model download, the uninstall. Not tested: the setup program's own pages (waits on the
-          owner's hand test), the Visual C++ runtime step, a computer without the developer tools (item
-          fresh-machine-install-test), a full 20 GB download, Extra views with Hunyuan3D-2mv in an installed copy.
-          Seen and not fixed: the Settings page lists Hunyuan3D-2mv as missing when it wasn't chosen; the first-run
-          progress reads "0 of 0" for a moment after Download; on the first run of a fresh install the crop check
-          took 65 s (about 6 s expected, cause unknown); one cast peaked at 23.2 GB in one process, above the
-          README's 18-22 GB.
-        open_questions:
-          - "Hunyuan3D-2mv: the first-run screen offers it, but nothing in the app lets an installed copy download it later. Add a way in Settings?"
-          - Sign the setup program (Windows SmartScreen warns about unsigned files)?
-          - "Updates: ask before updating or update silently; public releases or a separate releases repo; Python packages per version for rollback; how many old versions to keep?"
-
-  - id: before-launch
-    name: Before launch
-    items:
       - id: flat-base-threshold
         title: Decide the flat-base warning threshold of the print check
         area: app
@@ -190,19 +270,6 @@ phases:
           Qwen-Image-Edit files, then points Settings at it. caster/machine.py already finds ComfyUI in any folder.
           Chosen 2026-11-13 instead of running Qwen without ComfyUI.
 
-      - id: fresh-machine-install-test
-        title: Test a complete install and download on a fresh machine
-        area: release
-        status: open
-        needs: [download-ok]
-        source: README.md
-        links: [windows-installer]
-        notes: >-
-          Not tested yet. Since 2026-11-16 this means running the Windows setup program (item windows-installer) on a
-          computer without Visual Studio, the CUDA Toolkit and Python, then the full model download. The commands that
-          build the two Hunyuan3D extensions are now in installer\README.md (taken from the main README; not re-run
-          since 2026-11-07, because the setup program carries the tested build).
-
       - id: bigger-gpu-preset
         title: '"Bigger GPU" preset for the current model stack'
         area: app
@@ -216,20 +283,6 @@ phases:
           each mmgp profile does, and how much VRAM the full-size shape model needs.
         open_questions:
           - How to test it without a bigger GPU (a rented cloud GPU, a tester, or ship it marked untested)?
-
-      - id: rerecord-cactus-car-tapes
-        title: Re-record the cactus and car demo tapes
-        area: website
-        status: open
-        needs: [gpu-ok]
-        source: caster-website-plan.md
-        links: [w2-real-recordings]
-        notes: >-
-          Noted by the owner 2026-11-15: the car's painting is off, with wonky colours in places (tape views2); the
-          cactus has a floating piece it shouldn't have (tape image2). The Blender tape (blender2) was made from that
-          cactus, so it needs redoing too, and so do the docs screenshots taken from these tapes (cutout review,
-          pieces review, Extra views). Ideas, untested: "Match front light" in the views review for the car; drop the
-          piece in the pieces review for the cactus. A GPU OK is needed before each recording.
 
       - id: gpu-busy-recheck
         title: The GPU busy check parks a job for any process on the card and never checks again
@@ -253,57 +306,6 @@ phases:
           invite while the website has none yet; npm audit lists 17 findings in the website's packages (picomatch via
           astro, vite and mdx, and gltf-transform), not fixed.
 
-      - id: commit-final-tapes
-        title: Commit the final demo tapes
-        area: website
-        status: open
-        depends_on: [w2-real-recordings, rerecord-cactus-car-tapes]
-        source: caster-website-plan.md
-        notes: recordings/ is git-ignored until then; the final tapes need a .gitignore exception.
-
-      - id: w4-site-pages
-        title: "Website W4: site pages"
-        area: website
-        status: in-progress
-        depends_on: [w3-research]
-        source: caster-website-plan.md
-        notes: >-
-          Home (demo at the top, supporters ticker under it, FAQ near the bottom), Download with the pay box,
-          Support, News, Roadmap and Supporters, in the app's look. First pass built 2026-11-15: every page works in
-          the dev build, and the demo is hidden in the EU, the UK and South Korea. The page text waits for the owner's
-          review; the payment link, the Discord invite and analytics are switched off until they exist.
-        open_questions:
-          - Is zero a valid amount in the pay box, or is "No thanks" the only free path?
-          - "Names file for the ticker: where it lives on the server, its format, and how it gets edited?"
-          - >-
-            Hosting server setup (web server, HTTPS, how the folder is uploaded, Umami)? The owner is asking the
-            server's owner the 16 questions in docs/w3-research.md (moved here from W3, 2026-11-15).
-
-      - id: roadmap-web-page
-        title: Roadmap page on caster.ink
-        area: website
-        status: in-progress
-        needs: [decision]
-        links: [w4-site-pages]
-        notes: >-
-          Part of W4. Built in the first pass on 2026-11-15 (site/src/pages/roadmap.astro) to the owner's layout: the
-          whole roadmap as a side-scrolling graphic on top, every item in full detail below. It reads this file and
-          leaves out each item's "source". Today it shows every item.
-        open_questions:
-          - Which items are shown publicly? (Decide together with the layout.)
-
-  - id: launch
-    name: Launch
-    items:
-      - id: launch
-        title: "Launch: the repo goes public, the site goes live, first release, all together"
-        area: release
-        status: open
-        source: caster-website-plan.md
-
-  - id: after-launch
-    name: After launch
-    items:
       - id: model-stacks
         title: "Model stacks: add-on model sets (Hunyuan3D-2.1 first), chosen in Settings and per cast"
         area: app
