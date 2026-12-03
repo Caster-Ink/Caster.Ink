@@ -23,7 +23,7 @@ phases:
       - id: windows-installer
         title: Windows setup program and first-run model download
         area: release
-        status: waiting
+        status: in-progress
         needs: [hand-test]
         links: [fresh-machine-install-test, licence-accept-step, prerelease-updates-licence-key]
         notes: >-
@@ -44,6 +44,9 @@ phases:
           progress reads "0 of 0" for a moment after Download; on the first run of a fresh install the crop check
           took 65 s (about 6 s expected, cause unknown); one cast peaked at 23.2 GB in one process, above the
           README's 18-22 GB.
+          Rebuilt 2026-12-03 from main d9bb4a3 (dist\windows\CasterInk-Setup-0.1.0.exe, sha256 c5d2037a...d910; uv
+          verified identical to Astral's 0.12.5 release). Hand test by the owner, 2026-12-03, in the owner's words: the
+          installer pages were tested; the wizard UI not yet.
         open_questions:
           - "Hunyuan3D-2mv: the first-run screen offers it, but nothing in the app lets an installed copy download it later. Add a way in Settings?"
           - Sign the setup program (Windows SmartScreen warns about unsigned files)?
