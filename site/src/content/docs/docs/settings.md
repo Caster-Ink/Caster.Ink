@@ -7,7 +7,7 @@ The gear button at the top right opens **Settings**. They're saved on this compu
 `%APPDATA%\Caster.Ink\settings.json` on Windows and `~/.config/Caster.Ink/settings.json` on Linux. The page shows the
 file's path, with an **Open folder** button. Caster.Ink makes the file the first time it starts.
 
-![The Settings page: the settings file's path, then the Library folder, Models folder and ComfyUI sections, each with its path box, a Default tag and Use default.](../../../assets/docs/settings.png)
+![The Settings page: the settings file's path, then the Library folder, Models folder and ComfyUI sections, each with its path box, a Default tag and Use default.](/docs-img/settings.png)
 
 ## Folders: how the boxes work
 

@@ -16,7 +16,7 @@ button.
 The first draw after starting Caster.Ink loads the concept model first. After that, each concept takes about
 9 seconds on the development computer.
 
-![Four concept takes of an oak barrel, each marked "good framing" with its seed.](../../../../assets/docs/concepts.png)
+![Four concept takes of an oak barrel, each marked "good framing" with its seed.](/docs-img/concepts.png)
 
 ## The crop check
 

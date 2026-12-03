@@ -38,7 +38,7 @@ The textured model as a GLB file is `model.glb` in the cast's folder: **Open fol
 | One solid piece | The model is a single piece. Loose pieces print as separate debris. |
 | Flat base | At least 5 % of the model's footprint rests on the print bed. Less may need supports or a brim, or may tip over. |
 
-![Export for 3D printing after Check printability: height 100 mm, STL, the printed size, six passed checks and the Export button.](../../../../assets/docs/print-check.png)
+![Export for 3D printing after Check printability: height 100 mm, STL, the printed size, six passed checks and the Export button.](/docs-img/print-check.png)
 
 It also shows the printed size (width × depth × height). When a check warns (⚠), the button says **Export
 anyway**: the warnings are advice, and slicers repair many of them.

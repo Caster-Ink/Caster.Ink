@@ -11,9 +11,9 @@ const payOpen = Boolean(SITE.stripePaymentLink);
 
     <div class="panel paybox" id="paybox">
       <h2 style="margin-top:0">Support Caster.Ink</h2>
-      <p class="muted">You choose the amount on the next page (suggested: $25). Payments are handled by Stripe, which
-        also takes care of sales tax. Afterwards you come back here for your licence key for pre-release updates, and
-        you can add your name to the supporters list if you like.</p>
+      <p class="muted">Pay what you want for the download: you choose the amount on the next page (suggested: $25).
+        It's the same download as "No thanks", and what you pay goes into Caster.Ink's development. Payments are handled
+        by Stripe, which also takes care of sales tax. After paying you land on a thank-you page with the download.</p>
       <div class="row">
         <button class="btn btn-primary" id="pay-btn" type="button" disabled={!payOpen}>Support Caster.Ink ($25 suggested)</button>
         <button class="link-btn" id="skip-btn" type="button">No thanks, just download</button>
@@ -100,6 +100,8 @@ const payOpen = Boolean(SITE.stripePaymentLink);
     const $ = (id) => document.getElementById(id);
     const showDownload = () => { $("get").classList.remove("hidden"); $("get").scrollIntoView({ block: "start" }); };
     $("skip-btn").addEventListener("click", showDownload);
+    // The thank-you page links here as /download/#get: open the install section straight away.
+    if (location.hash === "#get") showDownload();
     // Stripe's checkout, where the amount is chosen. After paying, Stripe sends the buyer to /thanks/.
     $("pay-btn").addEventListener("click", () => { if (paymentLink) location.href = paymentLink; });
   </script>

@@ -1,4 +1,5 @@
-// Takes the screenshots for the docs (site/src/assets/docs/*.png). Run from site/:  npm run shots
+// Takes the screenshots for the docs (site/public/docs-img/*.png; their own folder, so the server can refuse it in the
+// regions where the Hunyuan3D licence doesn't apply). Run from site/:  npm run shots
 // (which rebuilds the demo first), or  node scripts/shoot-docs.mjs [name ...]  to remake only some.
 //
 // - Demo screens: the site's dev server plays the recorded tapes; each shot walks that tape's tour (tours.json) to a
@@ -19,7 +20,7 @@ import { chromium } from "playwright";
 
 const SITE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = resolve(SITE_DIR, "..");
-const OUT = join(SITE_DIR, "src", "assets", "docs");
+const OUT = join(SITE_DIR, "public", "docs-img");
 const WIN = process.platform === "win32";
 const PYTHON = process.env.CASTER_PYTHON || join(REPO, ".venv", WIN ? "Scripts\\python.exe" : "bin/python");
 const ASTRO = join(SITE_DIR, "node_modules", "astro", "bin", "astro.mjs");

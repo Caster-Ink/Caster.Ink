@@ -260,7 +260,7 @@ npm run dev
 
 The user guide is part of the site (Starlight, at `/docs/`): its pages are in `site\src\content\docs\docs\`.
 
-- `npm run shots` remakes the docs screenshots in `site\src\assets\docs\` with Playwright (run
+- `npm run shots` remakes the docs screenshots in `site\public\docs-img\` with Playwright (run
   `npx playwright install --only-shell chromium` once first). It plays the demo recordings and starts the app with
   fake engines and a throwaway settings and data folder, rewrites folder paths to neutral examples under
   `Users\you`, and refuses to save a screenshot that still shows the computer's user name or folders.

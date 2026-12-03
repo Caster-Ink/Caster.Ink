@@ -45,7 +45,7 @@ Caster.Ink; the others are remembered.
 With *Review views* on, the cast stops at **Extra views**: the front (relit or original) and a slot for each view.
 At first the slots are empty.
 
-![Extra views for a white sports car: the relit front, then the back, left and right side views made by Qwen (the sides with solid glass), each with its buttons, and Continue to shape.](../../../../assets/docs/extra-views.png)
+![Extra views for a white sports car: the relit front, then the back, left and right side views made by Qwen (the sides with solid glass), each with its buttons, and Continue to shape.](/docs-img/extra-views.png)
 
 - **Make the views** makes every empty slot with Qwen. The button says how many and about how long (each view
   takes about 5.6 minutes).

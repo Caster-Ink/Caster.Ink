@@ -11,7 +11,7 @@ is on your computer. This happens once.
 The same screen comes back on a later start if a needed model goes missing, for example when the models folder
 has moved.
 
-![The setup screen: the three licences with their main points, the agree box and Accept, and below it the list of models to download.](../../../../assets/docs/setup.png)
+![The setup screen: the three licences with their main points, the agree box and Accept, and below it the list of models to download.](/docs-img/setup.png)
 
 ## 1. Licences
 

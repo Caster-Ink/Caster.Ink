@@ -1,0 +1,13 @@
+---
+// Starlight's own footer (pagination and so on), plus the MaxMind attribution that the GeoLite licence requires
+// wherever the site uses its data (the docs hide screenshots by country). The same line is in layouts/Base.astro.
+import Default from "@astrojs/starlight/components/Footer.astro";
+---
+<Default />
+<p class="maxmind">This product includes GeoLite Data created by MaxMind, available from{" "}
+  <a href="https://www.maxmind.com">https://www.maxmind.com</a>.</p>
+
+<style>
+  .maxmind { margin-top: 2rem; font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); }
+  .maxmind a { color: var(--sl-color-gray-2); }
+</style>

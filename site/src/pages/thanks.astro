@@ -1,22 +1,42 @@
 ---
 // Where Stripe sends a supporter after paying: /thanks/?session_id=<Stripe Checkout Session id>.
-// It asks the update service (on the hosting server, part of W6, not built yet) for the licence key that belongs to
-// that payment, and lets the supporter add an optional name for the supporters list.
-// Planned interface of the update service (to build in W6):
+// What was paid for is the download (pay what you want, tax code txcd_10202000, owner's choice 2026-12-03), so the
+// download comes first. The extras (a licence key for pre-release updates, an optional name for the supporters list)
+// need the update service on the hosting server (not built yet): with updateServiceUrl empty, the page only says
+// they come later.
+// Planned interface of the update service:
 //   GET  {updateServiceUrl}/v1/thanks?session_id=...  -> 200 { "key": "...", "name": "..." | null, "show_name": bool }
 //                                                        404 when the payment isn't known (yet) or isn't paid
 //   POST {updateServiceUrl}/v1/thanks  { "session_id", "name", "show_name" }  -> 200 { "ok": true }
 // The service checks the session with Stripe itself; this page never sees anything but the key and the name.
 import Base from "../layouts/Base.astro";
 import { SITE } from "../config.mjs";
+const extras = Boolean(SITE.updateServiceUrl);
 ---
 <Base title="Thank you" description="Thank you for supporting Caster.Ink." noindex>
   <section class="wrap hero">
     <h1>Thank you!</h1>
-    <p class="lead">Your support helps Caster.Ink grow. Here's your licence key, and the download.</p>
+    <p class="lead">What you paid goes into Caster.Ink's development. Here's your download.</p>
 
-    <div class="panel paybox" id="key-box">
-      <h2 style="margin-top:0">Your licence key</h2>
+    <div class="panel paybox">
+      <h2 style="margin-top:0">Download</h2>
+      <p class="muted">The ways to install are on the Download page, and the docs walk through every step, from
+        installing to your first cast.</p>
+      <div class="row">
+        <a class="btn btn-primary" href="/download/#get">Go to the downloads</a>
+        <a href="/docs/">Read the docs</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>Extras for supporters</h2>
+    {!extras && <p class="muted">A licence key for pre-release updates, and adding your name to the{" "}
+      <a href="/supporters/">Supporters</a> page, aren't set up yet: they come later, and your payment counts for both.
+      Your Stripe receipt is your proof of payment; keep it.</p>}
+
+    <div class={extras ? "panel paybox" : "panel paybox hidden"} id="key-box">
+      <h3 style="margin-top:0">Your licence key</h3>
       <p id="key-state" class="muted">Looking up your payment…</p>
       <p class="hidden" id="key-row"><code id="key" style="font-size:1.05rem"></code>
         <button class="btn" id="key-copy" type="button" style="margin-left:8px">Copy</button></p>
@@ -25,7 +45,7 @@ import { SITE } from "../config.mjs";
     </div>
 
     <form class="panel paybox hidden" id="name-box" style="margin-top:16px">
-      <h2 style="margin-top:0">Supporters list <span class="muted small">(optional)</span></h2>
+      <h3 style="margin-top:0">Supporters list <span class="muted small">(optional)</span></h3>
       <label for="sup-name">Name for the list</label>
       <input id="sup-name" type="text" maxlength="40" autocomplete="nickname" placeholder="How you'd like to be listed" />
       <label class="check"><input id="sup-show" type="checkbox" /> Show this name on the Supporters page and in the list
@@ -34,20 +54,14 @@ import { SITE } from "../config.mjs";
     </form>
   </section>
 
-  <section class="wrap">
-    <h2>Download</h2>
-    <p>The <a href="/download/#get">Download</a> page has the ways to install, and the
-      <a href="/docs/">docs</a> walk through every step, from installing to your first cast.</p>
-  </section>
-
   <script is:inline define:vars={{ service: SITE.updateServiceUrl }}>
     const $ = (id) => document.getElementById(id);
     const session = new URLSearchParams(location.search).get("session_id") || "";
     const say = (text) => { $("key-state").textContent = text; };
 
     async function load() {
+      if (!service) return;  // no update service yet: the extras stay hidden and the page says so
       if (!session) return say("This page is shown after a payment. If you paid but ended up here another way, contact us on GitHub with your Stripe receipt and we'll send your key.");
-      if (!service) return say("Licence keys aren't set up yet: they come with the first release. Thank you for paying early; your payment is recorded with Stripe.");
       try {
         const r = await fetch(`${service}/v1/thanks?session_id=${encodeURIComponent(session)}`, { cache: "no-store" });
         if (r.status === 404) return say("Your payment isn't confirmed yet. This can take a minute: reload this page shortly.");

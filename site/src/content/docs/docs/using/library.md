@@ -7,13 +7,13 @@ sidebar:
 
 The **Library** tab shows every cast, newest first. **Search prompts…** filters them by their description.
 
-![The Library: a grid of casts with their pictures, prompts, styles, dates and a Done tag, and the search box above.](../../../../assets/docs/library.png)
+![The Library: a grid of casts with their pictures, prompts, styles, dates and a Done tag, and the search box above.](/docs-img/library.png)
 
 Click a cast to open its details.
 
 ## A cast's details
 
-![A cast's details: the model on the left; on the right the prompt, the facts, the full concept prompt, the takes, Export for 3D printing, Edit the shape in Blender, and the buttons.](../../../../assets/docs/library-detail.png)
+![A cast's details: the model on the left; on the right the prompt, the facts, the full concept prompt, the takes, Export for 3D printing, Edit the shape in Blender, and the buttons.](/docs-img/library-detail.png)
 
 - The **model**, to turn and zoom, the **prompt** (with a copy button), the style and the date.
 - The **facts**: how long it took, faces, seed, the take you picked, peak GPU memory.

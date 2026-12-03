@@ -30,7 +30,7 @@ Four takes appear under **Pick a concept**, each with its seed. The crop check m
 - **✓**: the whole object is in the frame.
 - **⚠**: it's likely cut off. It may still work.
 
-![Four concept takes of an oak barrel, each marked "good framing" with its seed; take 1 is selected, with Cast selected and Draw 4 more below.](../../../../assets/docs/concepts.png)
+![Four concept takes of an oak barrel, each marked "good framing" with its seed; take 1 is selected, with Cast selected and Draw 4 more below.](/docs-img/concepts.png)
 
 None you like? **Draw 4 more** adds four new takes; the earlier ones stay. See [Concepts](/docs/using/concepts/).
 
@@ -50,7 +50,7 @@ On the development computer a cast takes about 4 minutes. The progress bar shows
 of the time left. You can keep using the app meanwhile. **Cancel (after this stage)** stops the cast once the step
 that's running has finished.
 
-![A cast in progress: the steps so far are ticked, "Building the shape" is running, with the elapsed time and an estimate of the time left.](../../../../assets/docs/cast-progress.png)
+![A cast in progress: the steps so far are ticked, "Building the shape" is running, with the elapsed time and an estimate of the time left.](/docs-img/cast-progress.png)
 
 ## 4. Look at the result
 
@@ -60,7 +60,7 @@ switch between the painted model and the bare shape.
 Under the viewer are the facts: how long the concepts and the cast took, the number of faces, the seed, the take
 you picked, the peak GPU memory and the style.
 
-![The finished oak barrel model in the viewer, with the Textured and Shape only switch, the facts below it, and the Open folder, Re-cast and New cast buttons.](../../../../assets/docs/cast-result.png)
+![The finished oak barrel model in the viewer, with the Textured and Shape only switch, the facts below it, and the Open folder, Re-cast and New cast buttons.](/docs-img/cast-result.png)
 
 - **Open folder** opens the cast's folder in File Explorer.
 - **Re-cast (new seed)** casts the same image again with a different seed, as a new Library entry; the original

@@ -32,7 +32,7 @@ So the concepts are usually all drawn before the first cast starts.
 
 ## The queue
 
-![The Queue tab: Add a batch on the left; on the right, three batch prompts under Waiting for you, each with a Pick button, and finished jobs below.](../../../../assets/docs/queue.png)
+![The Queue tab: Add a batch on the left; on the right, three batch prompts under Waiting for you, each with a Pick button, and finished jobs below.](/docs-img/queue.png)
 
 | List | What's in it |
 |---|---|

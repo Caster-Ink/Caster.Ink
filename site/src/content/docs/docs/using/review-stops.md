@@ -18,7 +18,7 @@ While a cast waits for you, the Queue tab lists it under **Waiting for you** wit
 When the cutout is ready, **Review the cutout** shows it on a checkerboard. Nothing has used the GPU yet: the shape
 is built from exactly what you see.
 
-![Review the cutout: a potted cactus with its background removed, on a checkerboard, with the Erase and Restore brushes, zoom, brush size, Undo, Reset and Continue to shape.](../../../../assets/docs/review-cutout.png)
+![Review the cutout: a potted cactus with its background removed, on a checkerboard, with the Erase and Restore brushes, zoom, brush size, Undo, Reset and Continue to shape.](/docs-img/review-cutout.png)
 
 - **Erase** removes parts: background left behind, a stand, a shadow.
 - **Restore** paints the original image back, for parts the background removal took away.
@@ -42,7 +42,7 @@ whiskers from the cutout's outline before the shape is built, because those tend
 After the shape is built, **Review the pieces** shows it with each separate piece coloured: **grey stays, red is
 removed**.
 
-![Review the pieces: the cactus shape in grey, the size limit at 0.5 %, and the list: two pieces kept, one tiny piece of 2 faces marked to remove, with Texture it below.](../../../../assets/docs/review-pieces.png)
+![Review the pieces: the cactus shape in grey, the size limit at 0.5 %, and the list: two pieces kept, one tiny piece of 2 faces marked to remove, with Texture it below.](/docs-img/review-pieces.png)
 
 - Click a piece in the viewer, or in the list, to switch it between Keep and Remove. At least one piece has to stay.
 - The list shows each piece's size in faces and as a share of the whole.

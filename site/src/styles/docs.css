@@ -27,3 +27,9 @@
 
 /* Screenshots: a thin frame like the app window on the Home page. */
 .sl-markdown-content img { border: 1px solid var(--sl-color-gray-5); border-radius: 8px; }
+
+/* Screenshots in /docs-img/ stay invisible until the region check in astro.config.mjs says the country is allowed
+   (no JavaScript: they stay invisible). Restricted or unknown: the script replaces each with .region-shot-note. */
+:root:not([data-region="ok"]) .sl-markdown-content img[src^="/docs-img/"] { visibility: hidden; }
+.region-shot-note { border: 1px dashed var(--sl-color-gray-5); border-radius: 8px; padding: 0.8rem 1rem;
+  color: var(--sl-color-gray-3); font-size: var(--sl-text-sm); }
