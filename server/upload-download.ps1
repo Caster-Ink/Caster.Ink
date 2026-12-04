@@ -9,7 +9,8 @@ param(
     [string]$User = "caster-deploy",
     [string]$File = "",
     [switch]$List,
-    [string]$Remove = ""
+    [string]$Remove = "",
+    [string]$Site = "caster.ink"   # only for the "Live at" line; -Server may be a Tailscale address
 )
 $ErrorActionPreference = "Stop"
 function Need($ok, $message) { if (-not $ok) { throw $message } }
@@ -37,7 +38,7 @@ try {
     Need ($LASTEXITCODE -eq 0) "upload failed"
     & ssh $target "cd $in && sha256sum -c --quiet '$($item.Name).sha256' && chmod 644 '$($item.Name)' '$($item.Name).sha256' && mv -f '$($item.Name)' '$($item.Name).sha256' $dir/"
     Need ($LASTEXITCODE -eq 0) "the uploaded file's checksum didn't match; it wasn't published (it's still in $in)"
-    Write-Host "Live at https://$Server/downloads/$($item.Name)"
+    Write-Host "Live at https://$Site/downloads/$($item.Name)"
 } finally {
     Remove-Item -Force $sumFile -ErrorAction SilentlyContinue
 }

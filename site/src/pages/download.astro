@@ -33,12 +33,17 @@ const payOpen = Boolean(SITE.stripePaymentLink);
 
   <section class="wrap hidden" id="get">
     <h2>Install</h2>
-    <p>There are three ways. Until the first release, installing from source is the only one available.</p>
+    <p>Most people want the Windows setup program. The Linux version isn't ready yet; installing from source is for
+      working on Caster.Ink.</p>
     <div class="grid-3">
       <div class="panel">
-        <h3 style="margin-top:0">Windows setup program <span class="tag tag-warn">Not published yet</span></h3>
+        <h3 style="margin-top:0">Windows setup program <span class="tag tag-ok">{SITE.windowsSetup.size}</span></h3>
         <p class="muted">One program that installs for your user, without administrator rights, and downloads the Python
-          packages (about 3.2 GB). The first start then downloads the models (about 20 GB). Comes with the first release.</p>
+          packages (about 3.2 GB). The first start then downloads the models (about 20 GB).</p>
+        <p><a class="btn btn-primary" href={`/downloads/${SITE.windowsSetup.file}`} download>Download {SITE.windowsSetup.file}</a></p>
+        <p class="muted small">It isn't signed yet, so Windows SmartScreen may warn about it. Its texture module is built
+          for RTX 20xx and GTX 16xx cards; other cards are likely to fail at the texture step (not tested).
+          SHA-256: <code style="word-break:break-all">{SITE.windowsSetup.sha256}</code></p>
         <p><a href="/docs/getting-started/install-windows/">Install on Windows</a></p>
       </div>
       <div class="panel">

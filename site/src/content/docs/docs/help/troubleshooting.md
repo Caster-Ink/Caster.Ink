@@ -86,5 +86,5 @@ first again.
 
 ## Where to get help
 
-- Search or ask in [GitHub Issues and Discussions](https://github.com/eeveere/Caster.Ink/issues).
+- Search or ask in [GitHub Issues and Discussions](https://github.com/Caster-Ink/Caster.Ink/issues).
 - Include the Caster.Ink version (**Settings → Log and version**) and, if you can, the end of `caster.log`.

@@ -6,10 +6,9 @@ description: How to install Caster.Ink and turn a description or an image into a
 Caster.Ink turns a short description, or an image, into a textured 3D model on your own computer. Nothing is
 uploaded: the models run on your graphics card.
 
-:::caution[Not released yet]
-Caster.Ink hasn't had its first release. The setup program and the Linux AppImage aren't published yet, and the app
-has been built and tested on one computer (Windows 11, RTX 2060 with 6 GB). These pages say what has been tested
-and what hasn't.
+:::caution[Early days]
+This is the first release. Caster.Ink has been built and tested on one computer (Windows 11, RTX 2060 with 6 GB),
+and the Linux version isn't ready yet. These pages say what has been tested and what hasn't.
 :::
 
 ## Where to start

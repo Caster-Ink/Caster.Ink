@@ -45,8 +45,9 @@ There are two ways. The setup program is for using Caster.Ink; installing from s
 
 ### With the setup program (Windows)
 
-The setup program isn't published yet. To make one, follow `installer\README.md`; it needs a working install from
-source on the computer that builds it. The result is `dist\CasterInk-Setup-<version>.exe`, about 51 MB.
+Download it from [caster.ink/download](https://caster.ink/download/) (`CasterInk-Setup-<version>.exe`, about
+51 MB). To build one yourself, follow `installer\README.md`; it needs a working install from source on the computer
+that builds it.
 
 1. **Run the setup program.** It installs for your user only, without administrator rights, into
    `%LOCALAPPDATA%\Programs\Caster.Ink` unless you choose another folder. It isn't signed yet, so Windows
@@ -66,10 +67,10 @@ Your library, the models and the log go into the install folder, next to the pro
 It leaves `library\`, `models\` and `logs\` in the install folder and your settings in `%APPDATA%\Caster.Ink`,
 and says so at the end. Delete those yourself if you don't want them any more.
 
-Tested on the development machine only (2026-11-16): a silent install, a concept run and a cast in the installed
-copy, a real download of four models (1.05 GB) through the setup screen, and the uninstall. Not tested: the setup
-program's own pages, the Visual C++ runtime step, a computer without the developer tools, and a full 20 GB model
-download.
+Tested on the development machine (2026-11-16): a silent install, a concept run and a cast in the installed copy, a
+real download of four models (1.05 GB) through the setup screen, and the uninstall. On 2026-12-03, version 0.1.0:
+the setup program's pages and the setup screen clicked through by hand, and a complete install on a fresh computer
+without the developer tools, including the Visual C++ runtime step and the full model download.
 
 ### Linux AppImage (not ready yet)
 
@@ -129,7 +130,7 @@ All commands run in PowerShell from the project folder.
 **1. Get the code, including the Hunyuan3D-2GP submodule:**
 
 ```powershell
-git clone --recursive https://github.com/eeveere/Caster.Ink.git
+git clone --recursive https://github.com/Caster-Ink/Caster.Ink.git
 cd Caster.Ink
 ```
 

@@ -8,8 +8,8 @@ sidebar:
 ## Caster.Ink
 
 Caster.Ink's own code is free software under the **GNU General Public License v3.0 or later**
-([`LICENSE`](https://github.com/eeveere/Caster.Ink/blob/main/LICENSE)), with an additional permission
-([`LICENSE-EXCEPTION.md`](https://github.com/eeveere/Caster.Ink/blob/main/LICENSE-EXCEPTION.md)) that allows
+([`LICENSE`](https://github.com/Caster-Ink/Caster.Ink/blob/main/LICENSE)), with an additional permission
+([`LICENSE-EXCEPTION.md`](https://github.com/Caster-Ink/Caster.Ink/blob/main/LICENSE-EXCEPTION.md)) that allows
 combining it with Hunyuan3D and with the SDXL base and SDXL-Lightning weights, whose licences have use restrictions
 the GPL doesn't otherwise allow.
 

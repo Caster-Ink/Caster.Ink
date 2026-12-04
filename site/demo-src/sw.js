@@ -17,6 +17,9 @@
 
 const VERSION = "__DEMO_VERSION__";  // stamped by build-demo.mjs; demo.js checks it so an old worker can't linger
 const PASSIVE_POSTS = ["/api/tokens", "/api/tokens/batch", "/api/settings/choices"];  // never move a tape forward
+// GETs the app makes that the tapes are older than (2026-12-03: the first-run setup check, caster/setup_page.py).
+// A recorded answer wins; these only stop a 404 in the visitor's console.
+const FIXED_GETS = { "/api/setup/status": { needed: false } };
 const sorted = (v) => (Array.isArray(v) ? [...v].sort() : v);
 const MATCH_KEYS = [  // which request fields must match the recording
   { test: (p) => p === "/api/runs/prompt", keys: ["prompt", "style"] },
@@ -212,6 +215,8 @@ async function handle(request, clientId) {
   if (request.method === "GET") {
     const e = path === "/api/runs" && query.startsWith("q=") ? searchRuns(s, query) : findGet(s, path, query);
     if (e) return reply(s, e);
+    // Calls newer than the recordings, with the answer the real app gives when nothing is missing.
+    if (path in FIXED_GETS) return json(FIXED_GETS[path]);
     if (path.endsWith("/printcheck")) {
       const heights = [...new Set(s.tape.entries.filter((x) => x.path === path)
         .map((x) => new URLSearchParams(x.query).get("height_mm")).filter(Boolean))];

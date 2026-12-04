@@ -5,8 +5,9 @@ import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 const dist = new URL("../dist/", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
-// Served by the hosting server or from outside the build, not by dist/ itself.
+// Served by the hosting server or from outside the build, not by dist/ itself (server/nginx/caster-site.conf).
 const EXTERNAL_OK = new Set(["/geo.json", "/supporters.json"]);
+const EXTERNAL_PREFIXES = ["/downloads/", "/service/"];
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
@@ -42,7 +43,7 @@ for (const page of pages) {
     if (/^(https?:|mailto:|data:|javascript:)/.test(url) || url.startsWith("//")) continue;
     const [path, anchor] = url.split("#");
     if (path && !path.startsWith("/")) continue;  // relative URLs: none expected; Starlight and the pages use absolute ones
-    if (EXTERNAL_OK.has(path)) continue;
+    if (EXTERNAL_OK.has(path) || EXTERNAL_PREFIXES.some((p) => path.startsWith(p))) continue;
     checked++;
     const target = path ? fileFor(path) : page;
     if (!existsSync(target)) { problems.push(`${pageUrl}: missing ${url}`); continue; }

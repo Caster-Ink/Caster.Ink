@@ -5,11 +5,8 @@ sidebar:
   order: 3
 ---
 
-:::caution[Not published yet]
-The setup program isn't published yet: it comes with the first release. Until then, Caster.Ink installs
-[from source](/docs/getting-started/install-from-source/). This page describes the setup program as it is built
-today.
-:::
+Get the setup program from the [Download](/download/) page (open the install section with "No thanks, just
+download" or after paying). The page also shows its SHA-256 checksum.
 
 Before you start, check [What you need](/docs/getting-started/requirements/). In particular: the setup program's
 texture module is compiled for RTX 20xx and GTX 16xx cards, and other cards are likely to fail at the texture step
@@ -55,5 +52,6 @@ packages. It **leaves** `library\`, `models\` and `logs\` in the install folder,
 Tested on the development computer (2026-11-16): an install without questions (silent), drawing concepts and a cast
 in the installed copy, a real download of four models (1.05 GB) through the setup screen, and the uninstall.
 
-Not tested yet: the setup program's own pages clicked through by hand, the Visual C++ runtime step, a computer
-without the developer tools, and a full 20 GB model download.
+Version 0.1.0 (2026-12-03): the setup program's own pages and the setup screen were clicked through by hand, and a
+complete install ran on a fresh computer without the developer tools, including the Visual C++ runtime step and the
+full model download.

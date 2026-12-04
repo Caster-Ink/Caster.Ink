@@ -19,7 +19,7 @@ Linux desktop, and no cast has run on Linux yet. Use it only if you want to help
 An AppImage: one file, about 3.2 GB, with everything except the models: Python, the Python packages (the same
 versions as the Windows setup program), the two compiled Hunyuan3D modules (for RTX 20 to 40 cards), and Caster.Ink
 itself. Building it is described in the
-[README on GitHub](https://github.com/eeveere/Caster.Ink#linux-appimage-not-ready-yet).
+[README on GitHub](https://github.com/Caster-Ink/Caster.Ink#linux-appimage-not-ready-yet).
 
 ## Running it
 

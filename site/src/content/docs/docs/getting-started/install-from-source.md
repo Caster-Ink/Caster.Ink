@@ -5,9 +5,9 @@ sidebar:
   order: 5
 ---
 
-Installing from source is for working on Caster.Ink, and the only way to install it until the setup program is
-published. The [README on GitHub](https://github.com/eeveere/Caster.Ink#from-source) has the exact commands; this
-page gives the outline.
+Installing from source is for working on Caster.Ink; to use it, the [Windows setup program](/docs/getting-started/install-windows/)
+is simpler. The [README on GitHub](https://github.com/Caster-Ink/Caster.Ink#from-source) has the exact commands;
+this page gives the outline.
 
 ## You need
 
